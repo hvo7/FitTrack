@@ -1,11 +1,83 @@
 # FitTrack
 
-A personal daily macro & fitness tracker. One codebase runs as a **desktop app**
+A personal daily tracker for nutrition, workouts, sleep, and hydration. One codebase runs as a **desktop app**
 (Windows, via Electron), a **mobile app** (installed to your phone's home screen
 as a PWA), and a **web app** — all signed into one account, all kept in sync.
 
 Everything here runs on free tiers: GitHub Pages for hosting, Supabase for the
 account and database.
+
+
+## FitTrack 2.1
+
+The desktop app has six focused views: **Today**, **Nutrition**, **Workouts**,
+**Sleep**, **Hydration**, and **Trends**. Settings keeps goals, weight, account
+preferences, and a JSON backup export out of the everyday logging flow.
+
+- **Quick calories:** enter only calories, with an optional name. These logs
+  explicitly mark macros as untracked. The calorie-only display preference
+  hides macro totals without removing nutrition from any existing entry.
+- **Nutrition:** a meal diary and saved-food database, including the existing
+  amount conversions, linked historical corrections, archive/restore, and undo.
+- **Workouts:** activity, duration, optional calories burned, optional exercises
+  with sets/reps/weight and lb/kg, and notes. Logs can be edited or removed with
+  undo. Calories burned are never required or silently estimated.
+- **Sleep:** explicit bed and wake dates/times, optional quality and notes,
+  overnight sleep and naps, edit/remove/undo. Sleep belongs to its wake-up day.
+  The seven-day average uses only logged days.
+- **Hydration:** 8/16/24 oz shortcuts, custom amounts, an editable daily total,
+  undo, and a seven-day chart.
+- **Trends:** switch among calories, workout minutes, sleep, and water for seven
+  or thirty days. All recorded dates, including older and sleep-only dates,
+  remain accessible through the date filter and history list.
+- **Appearance:** warm ivory with sage, mist blue, sand, and apricot cards;
+  oversized editorial headings, rounded controls, and a dark navigation dock.
+  Today combines daily fuel, hydration, sleep, and movement in one view. The
+  same design carries through every tab, settings, forms, and onboarding.
+  Subtle meter, card, and page animations respect reduced-motion preferences.
+  On phones, navigation becomes a floating bottom dock.
+
+### Data compatibility
+
+The five existing storage keys and environment namespaces are unchanged.
+Existing profiles, foods, meal IDs, workout IDs, weight logs, and sleep logs
+remain in their original stores. New preferences are optional profile fields;
+missing sleep/workout goals use display defaults until a goal is saved.
+Calorie-only entries add `nutritionMode: 'calories'`; workout details are
+optional fields on existing workout records. Sleep deletion keeps the record
+with a revisioned `deleted` flag, so a stale device cannot resurrect it. Undo
+creates a newer revision. Existing day-level deletion tombstones still handle
+food/workout removals. No account, session, or diary reset is performed.
+
+### Update the installed Windows app
+
+`npm run update:installed` tests and packages both live and dev assets, then
+updates the designated installation at
+`C:\Users\henry\AppData\Local\Programs\FitTrack\FitTrack.exe`.
+The installer verifies configuration and checksums, backs up the existing code
+archive, atomically replaces only that archive, and reopens the executable.
+It retains the original app origin and Electron profile. This local release
+does not publish to GitHub Pages.
+
+### Verification
+
+`npm test` runs nutrition, health-log validation, sync reconciliation,
+revision/deletion, and installed-origin tests. With Playwright on NODE_PATH
+(or locally installed), run:
+
+`node tests/browser-smoke.cjs` — saved foods, conversions, historical
+corrections, archive/restore, undo, and layout.
+
+`node tests/revamp-smoke.cjs` — all six views, calorie-only/macro preferences,
+workout exercises, sleep attribution, hydration corrections, preserved legacy
+records, persistence, mobile widths, keyboard dismissal, reduced motion,
+goals, weight, backup export, and first-run setup. Tests fulfill assets locally
+and replace account configuration with an empty fixture; they never sign into
+or write to the user's account. Set PLAYWRIGHT_CHANNEL to chrome or msedge.
+
+`node tests/desktop-smoke.cjs` — the packaged Electron shell, original origin,
+live/dev assets, and isolated storage across restarts. Run after packaging.
+
 
 ---
 
@@ -17,8 +89,8 @@ index.html ──┬─> Electron  ──> FitTrack.exe        (desktop)
              └─> sync.js   ──> Supabase (Postgres) (account + cross-device sync)
 ```
 
-The app UI lives in `index.html`, with shared nutrition logic in `food-model.js`
-and the visual theme in `theme.css`. `build.js` precompiles the JSX
+The app UI lives in `index.html`, with shared nutrition logic in `food-model.js`,
+health-log validation in `health-model.js`, and the visual theme in `theme.css`. `build.js` precompiles the JSX
 with esbuild so the browser never has to load a 3MB Babel compiler — which is
 the difference between an instant load and a two-second white screen on a phone.
 
@@ -168,7 +240,8 @@ as it did before, saving to that one device.
 ```
 index.html                    app views, forms and React state
 food-model.js                 unit conversion, food identity and nutrition resolution
-theme.css                     slate / blue theme and responsive home screen
+health-model.js               sleep, calorie-only and workout validation
+theme.css                     charcoal / lime theme and responsive tracker views
 config.js                     Supabase URL + anon key + deployed URL
 sync.js                       cloud sync, auth, environment handling
 main.js                       Electron shell

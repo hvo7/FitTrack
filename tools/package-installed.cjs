@@ -34,7 +34,7 @@ const hash=file=>crypto.createHash('sha256').update(fs.readFileSync(file)).diges
   fs.writeFileSync(path.join(stage,'desktop-local.json'),JSON.stringify({origin,build,createdAt:new Date().toISOString(),files},null,2));
   const archive=path.join(output,'installed-app.asar');
   await asar.createPackage(stage,archive);
-  for(const file of ['index.html','dev/index.html','food-model.js','theme.css','main.js','desktop-bundle.js','desktop-local.json']) {
+  for(const file of ['index.html','dev/index.html','food-model.js','health-model.js','theme.css','main.js','desktop-bundle.js','desktop-local.json']) {
     if(!asar.extractFile(archive,file).length) throw new Error('Missing package asset: '+file);
   }
   const release={archive,stage,build,sha256:hash(archive),origin,configSha256:hash(path.join(stage,'config.js')),createdAt:new Date().toISOString()};

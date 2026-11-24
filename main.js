@@ -43,8 +43,8 @@ function loadEnv(win, env) {
 
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 460,
-    height: 860,
+    width: 1280,
+    height: 900,
     minWidth: 400,
     minHeight: 650,
     webPreferences: {
@@ -56,7 +56,7 @@ function createWindow() {
     // them; the PNG is only a fallback for other platforms.
     icon: path.join(__dirname, 'public', 'icons', process.platform === 'win32' ? 'icon.ico' : 'icon-512.png'),
     autoHideMenuBar: true,
-    backgroundColor: '#111722',
+    backgroundColor: '#f5f3ec',
     show: false,
   });
 

@@ -10,6 +10,7 @@
   <script src="./config.js"></script>
   <script src="./sync.js"></script>
   <script src="./food-model.js"></script>
+  <script src="./health-model.js"></script>
   <script src="./lib/babel.min.js"></script>
   <style>
     :root {
@@ -409,7 +410,7 @@
 <body>
   <div id="loading">
     <div class="spinner"></div>
-    <div style="font-size:12px;color:#8b92b5;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;">Loading…</div>
+    <div style="font-size:12px;color:var(--muted);font-weight:700;letter-spacing:0.06em;text-transform:uppercase;">Loading…</div>
   </div>
   <div id="root"></div>
 
@@ -457,9 +458,9 @@
     return today;
   }
   const MEAL_TYPES = ['Breakfast','Lunch','Dinner','Snack'];
-  const M_COLOR = { Breakfast:'#fbbf24', Lunch:'#34d399', Dinner:'#a78bfa', Snack:'#fb923c' };
+  const M_COLOR = { Breakfast:'#986039', Lunch:'#42684a', Dinner:'#656784', Snack:'#8a5136' };
 
-  const DEFAULT_GOALS = { calories:1800, protein:175, carbs:80, fat:70, fiber:25, water:128 };
+  const DEFAULT_GOALS = { calories:1800, protein:175, carbs:80, fat:70, fiber:25, water:128, sleep:8, workouts:3 };
 
   const WORKOUT_PRESETS = [
     { name:'Weight Training', cpm:6  },
@@ -504,6 +505,15 @@
   let pressBeganOnBackdrop = false;
   const overlayProps = onClose => ({
     className: 'overlay',
+    onKeyDown: e => {
+      if(e.key==='Escape'){e.stopPropagation();onClose();}
+      if(e.key==='Tab'){
+        const nodes=[...e.currentTarget.querySelectorAll('button,input,select,textarea,a[href]')].filter(n=>!n.disabled&&n.offsetParent!==null);
+        const first=nodes[0],last=nodes[nodes.length-1];
+        if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}
+        else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}
+      }
+    },
     onMouseDown: e => { pressBeganOnBackdrop = e.target === e.currentTarget; },
     onClick: e => {
       if (e.target === e.currentTarget && pressBeganOnBackdrop) onClose();
@@ -609,7 +619,7 @@
 
   // ── MEAL BADGE / RING / BAR ──────────────────────────────────────────────────
   function MealBadge({ type, size=38 }) {
-    const color = M_COLOR[type]||'#6366f1';
+    const color = M_COLOR[type]||'#42684a';
     const letter = (type||'?')[0];
     return (
       <div className="meal-badge" style={{
@@ -624,11 +634,11 @@
     const r=(size-stroke*2)/2, circ=2*Math.PI*r, off=circ*(1-Math.min(value/Math.max(max,1),1));
     return (
       <div className="ring-wrap" style={{width:size,height:size}}>
-        <svg width={size} height={size} style={{transform:'rotate(-90deg)',display:'block'}}>
-          <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth={stroke}/>
+        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{transform:'rotate(-90deg)',display:'block'}}>
+          <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="var(--ring-track)" strokeWidth={stroke}/>
           <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round"
             strokeDasharray={circ} strokeDashoffset={off}
-            style={{transition:'stroke-dashoffset 0.6s cubic-bezier(0.4,0,0.2,1)',filter:`drop-shadow(0 0 6px ${color}55)`}}/>
+            style={{transition:'stroke-dashoffset 0.7s cubic-bezier(0.4,0,0.2,1)'}}/>
         </svg>
         <div className="ring-center">{children}</div>
       </div>
@@ -707,7 +717,7 @@
       else {delete log.foodId;log.standalone=true;}
       onSave(log);
     };
-    return <div {...overlayProps(onClose)}><div className="modal food-log-modal">
+    return <div {...overlayProps(onClose)}><div className="modal food-log-modal" role="dialog" aria-modal="true" aria-label={isEditing?'Edit food log':'Log food'}>
       <div className="modal-title">{isEditing?'Edit food log':'Log food'}<div className="helper">{dateLabel || 'Selected day'}</div></div>
       <div className="meal-type-grid">{MEAL_TYPES.map(t=><button key={t} className={`mt-btn ${mealType===t?'sel':''}`} onClick={()=>setMealType(t)}>{t}</button>)}</div>
       {(selected || manual || isEditing) && <button className="btn btn-ghost btn-sm" style={{marginTop:14}} onClick={()=>setChoosing(v=>!v)}>{choosing?'Hide food search':selected?'Change linked food':'Link to a saved food'}</button>}
@@ -731,200 +741,69 @@
 
 
   // ── WORKOUT MODAL ────────────────────────────────────────────────────────────
-  function WorkoutModal({ onSave, onClose }) {
-    const [preset, setPreset] = useState(null);
-    const [name, setName] = useState('');
-    const [duration, setDuration] = useState('');
-    const [kcal, setKcal] = useState('');
 
-    const selectPreset = p => {
-      setPreset(p); setName(p.name);
-      if (duration) setKcal(String(Math.round(parseFloat(duration) * p.cpm)));
-    };
-    const onDurChange = e => {
-      const v = e.target.value.replace(/[^0-9]/g,'');
-      setDuration(v);
-      if (preset && v) setKcal(String(Math.round(parseFloat(v) * preset.cpm)));
-    };
-    const valid = name.trim() && kcal && parseFloat(kcal) > 0;
 
-    return (
-      <div {...overlayProps(onClose)}>
-        <div className="modal">
-          <div className="modal-title">Log Workout</div>
-          <div className="field">
-            <div className="field-lbl">Activity</div>
-            <div className="workout-preset-grid">
-              {WORKOUT_PRESETS.map(p => (
-                <button key={p.name} className={`wp-btn ${preset?.name===p.name?'sel':''}`} onClick={() => selectPreset(p)}>
-                  {p.name}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="field">
-            <div className="field-lbl">Custom name</div>
-            <input className="input" placeholder="e.g. Basketball, Martial Arts…" value={name}
-              onChange={e => { setName(e.target.value); setPreset(null); }}/>
-          </div>
-          <div className="row2">
-            <div className="field">
-              <div className="field-lbl">Duration (min)</div>
-              <input className="input" type="number" inputMode="numeric" placeholder="30" value={duration} onChange={onDurChange}/>
-            </div>
-            <div className="field">
-              <div className="field-lbl" style={{color:'var(--green)'}}>Calories Burned</div>
-              <input className="input" type="number" inputMode="numeric" placeholder="200"
-                value={kcal} onChange={e => setKcal(e.target.value.replace(/[^0-9]/g,''))}/>
-            </div>
-          </div>
-          {preset && duration && <div style={{fontSize:11,color:'var(--muted)',marginBottom:8}}>Auto-estimated from {preset.name} — adjust if needed.</div>}
-          <div className="modal-actions">
-            <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
-            <button className="btn btn-primary" style={{background:'var(--green)',boxShadow:'0 4px 14px -3px rgba(52,211,153,0.5)'}} disabled={!valid}
-              onClick={() => onSave({ id:Date.now(), name:name.trim(), duration:parseFloat(duration)||0, caloriesBurned:parseFloat(kcal)||0 })}>
-              Save Workout
-            </button>
-          </div>
-        </div>
-      </div>
-    );
+  function LogWeightModal({current,date,onSave,onClose}) {
+    const [weight,setWeight]=useState(current?String(current):''),[time,setTime]=useState(new Date().toTimeString().slice(0,5));
+    return <Dialog title="Log weight" subtitle={fmtFull(date)} onClose={onClose}><form onSubmit={e=>{e.preventDefault();if(FTHealth.positive(weight)&&time)onSave({weight:Number(weight),time});}}><div className="row2"><label className="field"><span className="field-lbl">Weight (lb)</span><input className="input" type="number" min="0.01" step="any" value={weight} onChange={e=>setWeight(e.target.value)} required/></label><label className="field"><span className="field-lbl">Time</span><input className="input" type="time" value={time} onChange={e=>setTime(e.target.value)} required/></label></div><div className="modal-actions"><button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={!FTHealth.positive(weight)||!time}>Save weight</button></div></form></Dialog>;
   }
 
-  function LogWeightModal({ current, onSave, onClose }) {
-    const nowTime = new Date().toTimeString().slice(0,5);
-    const [val,  setVal]  = useState(current ? String(current) : '');
-    const [time, setTime] = useState(nowTime);
-    return (
-      <div {...overlayProps(onClose)}>
-        <div className="modal">
-          <div className="modal-title">Log Weight</div>
-          <div className="row2">
-            <div className="field">
-              <div className="field-lbl">Weight (lbs)</div>
-              <input className="input" type="number" inputMode="decimal" placeholder="183.5"
-                value={val} onChange={e => setVal(e.target.value.replace(/[^0-9.]/g,''))} autoFocus/>
-            </div>
-            <div className="field">
-              <div className="field-lbl">Time</div>
-              <input className="input" type="time" value={time} onChange={e => setTime(e.target.value)}/>
-            </div>
-          </div>
-          <div className="modal-actions">
-            <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
-            <button className="btn btn-primary" onClick={() => val && onSave({weight:parseFloat(val), time})}>Save</button>
-          </div>
-        </div>
-      </div>
-    );
+  function Dialog({title, subtitle, onClose, children, wide=false}) {
+    const ref=useRef(null);
+    useEffect(()=>{const previous=document.activeElement;const timer=setTimeout(()=>ref.current?.querySelector('input,select,button')?.focus(),30);return()=>{clearTimeout(timer);previous?.focus?.();};},[]);
+    return <div {...overlayProps(onClose)}><section ref={ref} className={`modal ${wide?'modal-wide':''}`} role="dialog" aria-modal="true" aria-label={title}><div className="dialog-head"><div><h2 className="modal-title">{title}</h2>{subtitle&&<p className="helper">{subtitle}</p>}</div><button className="icon-btn" aria-label="Close dialog" onClick={onClose}><IcoX size={16}/></button></div>{children}</section></div>;
+  }
+  function QuickCaloriesModal({initialMeal, initialType, dateLabel, onSave, onClose}) {
+    const [name,setName]=useState(initialMeal?.name||'');
+    const [calories,setCalories]=useState(initialMeal?.calories??'');
+    const [type,setType]=useState(initialMeal?.mealType||initialType||'Snack');
+    return <Dialog title={initialMeal?'Edit calories':'Quick calories'} subtitle={dateLabel} onClose={onClose}><form onSubmit={e=>{e.preventDefault();if(FTHealth.positive(calories))onSave(FTHealth.calorieEntry({id:initialMeal?.id||FTFood.id(),name,calories,mealType:type,addedAt:initialMeal?.addedAt}));}}>
+      <label className="field"><span className="field-lbl">Calories (kcal)</span><input className="input calorie-input" type="number" min="0.01" step="any" placeholder="0" value={calories} onChange={e=>setCalories(e.target.value)} required/></label>
+      <label className="field"><span className="field-lbl">Name (optional)</span><input className="input" placeholder="e.g. Lunch out" value={name} onChange={e=>setName(e.target.value)}/></label>
+      <div className="meal-type-grid">{MEAL_TYPES.map(t=><button type="button" key={t} className={`mt-btn ${type===t?'sel':''}`} aria-pressed={type===t} onClick={()=>setType(t)}>{t}</button>)}</div>
+      <p className="helper form-hint">Just the calories. Macros will be marked as untracked.</p><div className="modal-actions"><button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={!FTHealth.positive(calories)}>{initialMeal?'Save changes':'Add calories'}</button></div>
+    </form></Dialog>;
+  }
+  function WorkoutModal({initialWorkout, date, onSave, onClose}) {
+    const [form,setForm]=useState(()=>({...initialWorkout,name:initialWorkout?.name||'',duration:initialWorkout?.duration||'',caloriesBurned:initialWorkout?.caloriesBurned||'',notes:initialWorkout?.notes||'',exercises:initialWorkout?.exercises||[]}));
+    const [error,setError]=useState('');
+    const change=(key,value)=>setForm(f=>({...f,[key]:value}));
+    const setExercise=(i,key,value)=>change('exercises',form.exercises.map((item,j)=>i===j?{...item,[key]:value}:item));
+    const submit=e=>{e.preventDefault();const problem=FTHealth.workoutError(form);if(problem){setError(problem);return;}onSave({...form,id:initialWorkout?.id||FTFood.id(),name:form.name.trim(),duration:Number(form.duration),caloriesBurned:Number(form.caloriesBurned)||0,exercises:form.exercises.map(x=>({...x,sets:Number(x.sets),reps:Number(x.reps),weight:x.weight===''?null:Number(x.weight)})),updatedAt:Date.now()});};
+    return <Dialog title={initialWorkout?'Edit workout':'Log workout'} subtitle={fmtFull(date)} onClose={onClose} wide><form onSubmit={submit}>
+      <div className="workout-preset-grid">{WORKOUT_PRESETS.map(p=><button type="button" key={p.name} className={`wp-btn ${form.name===p.name?'sel':''}`} onClick={()=>change('name',p.name)}>{p.name}</button>)}</div>
+      <label className="field"><span className="field-lbl">Activity</span><input className="input" placeholder="e.g. Upper body" value={form.name} onChange={e=>change('name',e.target.value)} required/></label>
+      <div className="row2"><label className="field"><span className="field-lbl">Duration (min)</span><input className="input" type="number" min="1" step="any" value={form.duration} onChange={e=>change('duration',e.target.value)} required/></label><label className="field"><span className="field-lbl">Calories burned (optional)</span><input className="input" type="number" min="0" step="any" value={form.caloriesBurned} onChange={e=>change('caloriesBurned',e.target.value)} placeholder="From your tracker"/></label></div>
+      <div className="section-heading"><h3>Exercises <span className="helper">optional</span></h3><button type="button" className="text-action" onClick={()=>change('exercises',[...form.exercises,{name:'',sets:3,reps:10,weight:'',unit:'lb'}])}>+ Add exercise</button></div>
+      {form.exercises.map((x,i)=><div className="exercise-form" key={i}><label className="field exercise-name"><span className="field-lbl">Exercise {i+1}</span><input className="input" aria-label={`Exercise ${i+1} name`} value={x.name} placeholder="e.g. Bench press" onChange={e=>setExercise(i,'name',e.target.value)}/></label>{[['sets','Sets'],['reps','Reps'],['weight','Weight']].map(([key,label])=><label className="field" key={key}><span className="field-lbl">{label}</span><input className="input" aria-label={`Exercise ${i+1} ${label.toLowerCase()}`} type="number" min={key==='weight'?0:1} step={key==='weight'?'any':1} value={x[key]??''} onChange={e=>setExercise(i,key,e.target.value)}/></label>)}<label className="field"><span className="field-lbl">Unit</span><select className="input" aria-label={`Exercise ${i+1} unit`} value={x.unit||'lb'} onChange={e=>setExercise(i,'unit',e.target.value)}><option>lb</option><option>kg</option></select></label><button type="button" className="icon-btn icon-btn-del" aria-label={`Remove exercise ${i+1}`} onClick={()=>change('exercises',form.exercises.filter((_,j)=>j!==i))}><IcoX/></button></div>)}
+      <label className="field"><span className="field-lbl">Notes (optional)</span><textarea className="input" rows="2" placeholder="How did it feel?" value={form.notes} onChange={e=>change('notes',e.target.value)}/></label>
+      {error&&<p className="form-error" role="alert">{error}</p>}<div className="modal-actions"><button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary">Save workout</button></div>
+    </form></Dialog>;
+  }
+  function WaterModal({onSave,onClose,current=0,adjust=false}) {
+    const [value,setValue]=useState(adjust?String(current):'');
+    const valid=FTHealth.finite(value)&&Number(value)>=(adjust?0:0.01);
+    return <Dialog title={adjust?'Adjust daily water':'Add water'} onClose={onClose}><form onSubmit={e=>{e.preventDefault();if(valid)onSave(Number(value));}}><label className="field"><span className="field-lbl">{adjust?'Daily total (oz)':'Amount (oz)'}</span><input className="input" type="number" min={adjust?0:0.01} step="any" value={value} onChange={e=>setValue(e.target.value)} placeholder="16" required/></label><div className="modal-actions"><button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={!valid}>{adjust?'Save total':'Add water'}</button></div></form></Dialog>;
+  }
+  function SleepModal({initialSleep,date,onSave,onClose}) {
+    const [f,setF]=useState(()=>({...initialSleep,bedDate:initialSleep?.bedDate||addDays(date,-1),bedTime:initialSleep?.bedTime||'23:00',wakeDate:initialSleep?.wakeDate||date,wakeTime:initialSleep?.wakeTime||'07:00',quality:initialSleep?.quality||'',notes:initialSleep?.notes||''}));
+    const change=(key,value)=>setF(v=>({...v,[key]:value}));
+    const hours=FTHealth.sleepDuration(f.bedDate,f.bedTime,f.wakeDate,f.wakeTime);
+    return <Dialog title={initialSleep?'Edit sleep':'Log sleep'} subtitle="Saved to the day you wake up." onClose={onClose}><form onSubmit={e=>{e.preventDefault();if(hours!==null)onSave({...f,id:initialSleep?.id||FTFood.id(),hours,updatedAt:Date.now()});}}>
+      <div className="sleep-hours-preview"><div className="sleep-hours-big">{hours===null?'—':hours.toFixed(1)}<small> h</small></div><p className="helper">Time asleep</p></div>
+      <div className="row2">{[['bedDate','Bed date','date'],['bedTime','Bedtime','time'],['wakeDate','Wake date','date'],['wakeTime','Wake time','time']].map(([key,label,type])=><label className="field" key={key}><span className="field-lbl">{label}</span><input className="input" type={type} value={f[key]} onChange={e=>change(key,e.target.value)} required/></label>)}</div>
+      <label className="field"><span className="field-lbl">How did you sleep? (optional)</span><select className="input" value={f.quality} onChange={e=>change('quality',e.target.value)}><option value="">Choose a quality</option><option>Restful</option><option>Okay</option><option>Restless</option></select></label>
+      <label className="field"><span className="field-lbl">Notes (optional)</span><textarea className="input" rows="2" value={f.notes} onChange={e=>change('notes',e.target.value)}/></label>
+      {hours===null&&<p className="form-error" role="alert">Choose a wake time after bedtime, within 24 hours.</p>}<div className="modal-actions"><button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={hours===null}>Save sleep</button></div>
+    </form></Dialog>;
+  }
+  function EditGoalsModal({goals,onSave,onClose}) {
+    const [f,setF]=useState({...goals});
+    const fields=[['calories','Calories','kcal'],['water','Hydration','oz'],['sleep','Sleep','hours'],['workouts','Weekly workouts','sessions'],['protein','Protein','g'],['carbs','Carbs','g'],['fat','Fat','g'],['fiber','Fiber','g']];
+    const valid=fields.every(([k])=>FTHealth.finite(f[k])&&Number(f[k])>=(['calories','water','sleep','workouts'].includes(k)?1:0))&&Number(f.sleep)<=24&&Number.isInteger(Number(f.workouts));
+    return <Dialog title="Daily goals" subtitle="Your targets, at your pace." onClose={onClose}><form onSubmit={e=>{e.preventDefault();if(valid)onSave(Object.fromEntries(Object.entries(f).map(([k,v])=>[k,Number(v)])));}}><div className="row2">{fields.map(([key,label,unit])=><label className="field" key={key}><span className="field-lbl">{label} ({unit})</span><input className="input" type="number" min={['calories','water','sleep','workouts'].includes(key)?1:0} max={key==='sleep'?24:undefined} step={key==='workouts'?1:'any'} value={f[key]??''} onChange={e=>setF(v=>({...v,[key]:e.target.value}))} required/></label>)}</div><div className="modal-actions"><button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={!valid}>Save goals</button></div></form></Dialog>;
   }
 
-  function WaterModal({ onSave, onClose }) {
-    const [val, setVal] = useState('');
-    return (
-      <div {...overlayProps(onClose)}>
-        <div className="modal">
-          <div className="modal-title">Add Water</div>
-          <div className="field">
-            <div className="field-lbl">Amount (oz)</div>
-            <input className="input" type="number" inputMode="decimal" placeholder="20"
-              value={val} onChange={e => setVal(e.target.value.replace(/[^0-9.]/g,''))} autoFocus/>
-          </div>
-          <div className="modal-actions">
-            <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
-            <button className="btn btn-primary" onClick={() => val && onSave(parseFloat(val))}>Add</button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  function SleepModal({ onSave, onClose }) {
-    const [bedDate,  setBedDate]  = useState(todayStr);
-    const [bedTime,  setBedTime]  = useState('22:00');
-    const [wakeTime, setWakeTime] = useState('07:00');
-
-    const calcSleep = () => {
-      const [bh,bm] = bedTime.split(':').map(Number);
-      const [wh,wm] = wakeTime.split(':').map(Number);
-      const bedMins  = bh*60+bm, wakeMins = wh*60+wm;
-      const cross    = wakeMins <= bedMins;
-      const wakeDate = cross ? addDays(bedDate,1) : bedDate;
-      const hours    = cross ? (1440-bedMins+wakeMins)/60 : (wakeMins-bedMins)/60;
-      return { wakeDate, hours: Math.max(0, hours) };
-    };
-
-    const { wakeDate, hours } = calcSleep();
-    const color = sleepQColor(hours);
-
-    return (
-      <div {...overlayProps(onClose)}>
-        <div className="modal">
-          <div className="modal-title">Log Sleep</div>
-          <div className="sleep-hours-preview">
-            <div className="sleep-hours-big" style={{color}}>{hours.toFixed(1)}h</div>
-            <div className="sleep-hours-sub">
-              {fmt12(bedTime)} → {fmt12(wakeTime)}
-              {bedDate !== wakeDate && ' · wakes next day'}
-            </div>
-          </div>
-          <div className="row2">
-            <div className="field">
-              <div className="field-lbl">Bedtime Date</div>
-              <input className="input" type="date" value={bedDate} onChange={e=>setBedDate(e.target.value)}/>
-            </div>
-            <div className="field">
-              <div className="field-lbl">Bedtime</div>
-              <input className="input" type="time" value={bedTime} onChange={e=>setBedTime(e.target.value)}/>
-            </div>
-          </div>
-          <div className="field">
-            <div className="field-lbl">Wake Time</div>
-            <input className="input" type="time" value={wakeTime} onChange={e=>setWakeTime(e.target.value)}/>
-            {bedDate !== wakeDate && <div style={{fontSize:11,color:'var(--muted)',marginTop:5}}>Waking on {fmtShort(wakeDate)}</div>}
-          </div>
-          <div className="modal-actions">
-            <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
-            <button className="btn btn-primary" style={{background:'var(--prot)',boxShadow:'0 4px 14px -3px rgba(167,139,250,0.5)'}}
-              onClick={() => onSave({id:Date.now(), bedDate, bedTime, wakeDate, wakeTime, hours})}>
-              Save Sleep
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  function EditGoalsModal({ goals, onSave, onClose }) {
-    const [f, setF] = useState({...goals});
-    const n = k => e => setF(v=>({...v,[k]:parseFloat(e.target.value)||0}));
-    return (
-      <div {...overlayProps(onClose)}>
-        <div className="modal">
-          <div className="modal-title">Edit Goals</div>
-          <div className="row2"><div className="field" style={{flex:1}}>
-            <div className="field-lbl" style={{color:'var(--cal)'}}>Calories (kcal)</div>
-            <input className="input" type="number" inputMode="decimal" value={f.calories||0} onChange={n('calories')}/>
-          </div><div className="field" style={{flex:1}}>
-            <div className="field-lbl" style={{color:'var(--water)'}}>Water (oz)</div>
-            <input className="input" type="number" inputMode="decimal" value={f.water||0} onChange={n('water')}/>
-          </div></div>
-          <div className="row4">
-            {[['protein','Protein','var(--prot)'],['carbs','Carbs','var(--carb)'],['fat','Fat','var(--fat)'],['fiber','Fiber','var(--fiber)']].map(([k,l,c])=>(
-              <div className="field" key={k}>
-                <div className="field-lbl" style={{color:c}}>{l} g</div>
-                <input className="input" type="number" inputMode="decimal" value={f[k]||0} onChange={n(k)}/>
-              </div>
-            ))}
-          </div>
-          <div className="modal-actions">
-            <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
-            <button className="btn btn-primary" onClick={() => onSave(f)}>Save Goals</button>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   function EditProfileModal({ profile, onSave, onClose }) {
     const [f, setF] = useState({...profile});
@@ -1000,11 +879,6 @@
     </>;
   }
 
-  function FoodLibraryModal({ onClose, ...props }) {
-    return <div {...overlayProps(onClose)}><div className="modal" style={{maxWidth:800}}><button className="btn btn-ghost btn-sm" onClick={onClose}>Close database</button><FoodDatabase {...props}/></div></div>;
-  }
-
-  // ── WEIGHT CHART ─────────────────────────────────────────────────────────────
   function WeightChart({ logs, targetWeight }) {
     if (!logs || logs.length < 2) return (
       <div className="chart-card">
@@ -1034,59 +908,19 @@
           <div style={{fontSize:10,color:'var(--muted)',fontWeight:600}}>{sorted.length} entries</div>
         </div>
         <svg width="100%" viewBox={`0 0 ${W} ${H}`} style={{overflow:'visible'}}>
-          <defs><linearGradient id="wg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#6366f1" stopOpacity="0.3"/><stop offset="100%" stopColor="#6366f1" stopOpacity="0"/></linearGradient></defs>
-          {yTicks.map(w=>{const y=yOf(w);return(<g key={w}><line x1={PL} y1={y} x2={W-PR} y2={y} stroke="rgba(255,255,255,0.05)" strokeWidth="1"/><text x={PL-5} y={y+4} fill="#8b92b5" fontSize="9" textAnchor="end" fontFamily="system-ui,sans-serif">{w}</text></g>);})}
+          <defs><linearGradient id="wg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--accent)" stopOpacity="0.3"/><stop offset="100%" stopColor="var(--accent)" stopOpacity="0"/></linearGradient></defs>
+          {yTicks.map(w=>{const y=yOf(w);return(<g key={w}><line x1={PL} y1={y} x2={W-PR} y2={y} stroke="var(--border)" strokeWidth="1"/><text x={PL-5} y={y+4} fill="var(--muted)" fontSize="9" textAnchor="end" fontFamily="system-ui,sans-serif">{w}</text></g>);})}
           {tY!==null && <line x1={PL} y1={tY} x2={W-PR} y2={tY} stroke="var(--green)" strokeWidth="1.5" strokeDasharray="5,4" opacity="0.75"/>}
           <polygon points={areaPoly} fill="url(#wg2)"/>
-          <polyline points={linePoly} fill="none" stroke="#6366f1" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round"/>
-          {pts.map(([x,y],i)=><circle key={i} cx={x} cy={y} r="3.5" fill="#6366f1" stroke="var(--card)" strokeWidth="1.5"/>)}
-          {idxs.map(i=>{const lbl=new Date(sorted[i].date+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});return <text key={i} x={xOf(i)} y={H-2} fill="#8b92b5" fontSize="8" textAnchor="middle" fontFamily="system-ui,sans-serif">{lbl}</text>;})}
+          <polyline points={linePoly} fill="none" stroke="var(--accent)" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round"/>
+          {pts.map(([x,y],i)=><circle key={i} cx={x} cy={y} r="3.5" fill="var(--accent)" stroke="var(--card)" strokeWidth="1.5"/>)}
+          {idxs.map(i=>{const lbl=new Date(sorted[i].date+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});return <text key={i} x={xOf(i)} y={H-2} fill="var(--muted)" fontSize="8" textAnchor="middle" fontFamily="system-ui,sans-serif">{lbl}</text>;})}
         </svg>
         {targetWeight && <div style={{fontSize:10,color:'var(--green)',marginTop:6,fontWeight:600}}>— — Target: {targetWeight} lbs</div>}
       </div>
     );
   }
 
-  function SleepChart({ logs }) {
-    const last7 = [...logs].sort((a,b)=>(b.bedDate+(b.bedTime||'')).localeCompare(a.bedDate+(a.bedTime||''))).slice(0,7).reverse();
-    if (last7.length===0) return (
-      <div className="chart-card">
-        <div className="section-label" style={{marginBottom:8}}>Sleep History</div>
-        <div style={{padding:'28px 0',textAlign:'center',color:'var(--muted)',fontSize:12}}>No sleep logged yet</div>
-      </div>
-    );
-    return (
-      <div className="chart-card">
-        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:14}}>
-          <div className="section-label" style={{marginBottom:0}}>Sleep History</div>
-          <div style={{display:'flex',gap:8}}>
-            {[['var(--green)','≥8h'],['var(--accent)','≥7h'],['var(--carb)','≥6h'],['var(--red)','<6h']].map(([c,l])=>(
-              <span key={l} style={{display:'flex',alignItems:'center',gap:3,fontSize:8,color:'var(--muted)',fontWeight:700}}>
-                <span style={{width:6,height:6,borderRadius:'50%',background:c,display:'inline-block'}}/>{l}
-              </span>
-            ))}
-          </div>
-        </div>
-        {last7.map((s,i)=>{
-          const color=sleepQColor(s.hours);
-          const lbl=new Date(s.bedDate+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
-          return (
-            <div key={s.id} style={{marginBottom:i===last7.length-1?0:11}}>
-              <div style={{display:'flex',justifyContent:'space-between',alignItems:'baseline',marginBottom:5}}>
-                <div style={{fontSize:11,fontWeight:700,color:'var(--text)'}}>{lbl}</div>
-                <div style={{fontSize:11,fontWeight:800,color}}>{s.hours.toFixed(1)}h · {fmt12(s.bedTime)} → {fmt12(s.wakeTime)}</div>
-              </div>
-              <div style={{height:6,background:'rgba(255,255,255,0.06)',borderRadius:999,overflow:'hidden'}}>
-                <div style={{height:'100%',width:`${Math.min(s.hours/12,1)*100}%`,background:color,borderRadius:999,transition:'width 0.5s'}}/>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    );
-  }
-
-  // ── MEAL ROW ─────────────────────────────────────────────────────────────────
   function MealRow({ meal, onDelete, onEdit }) {
     return (
       <div className="meal-row">
@@ -1094,14 +928,14 @@
         <div className="meal-info">
           <div className="meal-name">{meal.name}</div>
           {meal.servingSize && <div className="meal-serving">{meal.servingSize}</div>}
-          <div className="helper">{meal.foodId != null ? 'Linked food' : meal.standalone ? 'One-time entry' : 'Unlinked entry · edit to link a saved food'}</div>
+          <div className="helper meal-link-detail">{meal.foodId != null ? 'Linked food' : meal.standalone ? 'One-time entry' : 'Unlinked entry · edit to link a saved food'}</div>
           {meal.nutritionIssue && <p className="form-error">{meal.nutritionIssue}</p>}
-          <div className="meal-pills">
+          {meal.nutritionMode==='calories'?<span className="calorie-only-badge">Calories only · macros untracked</span>:<div className="meal-pills">
             <span className="pill" style={{background:'rgba(167,139,250,0.14)',color:'var(--prot)'}}>P {meal.protein||0}g</span>
             <span className="pill" style={{background:'rgba(251,191,36,0.14)',color:'var(--carb)'}}>C {meal.carbs||0}g</span>
             <span className="pill" style={{background:'rgba(251,146,60,0.14)',color:'var(--fat)'}}>F {meal.fat||0}g</span>
             {(meal.fiber||0) > 0 && <span className="pill" style={{background:'rgba(52,211,153,0.14)',color:'var(--fiber)'}}>Fi {meal.fiber}g</span>}
-          </div>
+          </div>}
         </div>
         <div className="meal-cal-block">
           <div className="meal-cal-num">{meal.calories}</div>
@@ -1116,262 +950,78 @@
   }
 
   // ── DASHBOARD ────────────────────────────────────────────────────────────────
-  function DashboardView({ day, days, goals, foodLibrary, sleepLogs, onDeleteMeal, onEditMeal, onAddWater, onAddToLibrary, onAddWorkout, onDeleteWorkout, onLogSleep, onOpenAddFood, onLogWeight, onOpenGoals }) {
-    const [showWater,setShowWater]=useState(false), [showWorkout,setShowWorkout]=useState(false), [showSleep,setShowSleep]=useState(false), [editingMeal,setEditingMeal]=useState(null);
-    const meals=day.meals||[], workouts=day.workouts||[], mac=totals(meals), water=day.waterOz||0;
-    const bur=burned(workouts), budget=goals.calories+bur, remaining=budget-mac.calories;
-    const lastSleep=[...sleepLogs].filter(s=>s.bedDate<=day.date).sort((a,b)=>(b.bedDate+(b.bedTime||'')).localeCompare(a.bedDate+(a.bedTime||'')))[0];
-    const isToday=day.date===todayStr();
-    return <div className="content home-content">
-      <div className="home-heading"><div><h1>{isToday?'A little better, every day.':'Your day, in focus.'}</h1><p className="helper">{isToday?'Small steps. A clearer picture of your day.':fmtFull(day.date)}</p></div><button className="btn btn-primary" onClick={()=>onOpenAddFood()}><IcoPlus size={16}/> Log food</button></div>
-      <div className="home-grid"><div className="home-column">
-        <section className="card home-panel"><div className="section-heading"><h2>{isToday?'Today’s nutrition':'Daily nutrition'}</h2><button className="text-action" onClick={onOpenGoals}>Daily goals ↗</button></div>
-          <div className="home-energy"><Ring value={mac.calories} max={budget} color={remaining>=0?'var(--accent)':'var(--red)'} size={152} stroke={11}><div><div className="home-calories">{Math.round(Math.abs(remaining))}</div><div className="helper">calories {remaining>=0?'left':'over'}</div></div></Ring><div className="home-energy-stats"><div><span className="helper">Eaten</span><strong>{Math.round(mac.calories)} <small>kcal</small></strong></div><div><span className="helper">Daily target</span><strong>{goals.calories} <small>kcal</small></strong></div>{bur>0&&<div><span className="helper">Workout allowance</span><strong>+{Math.round(bur)} <small>kcal</small></strong></div>}</div></div>
-          <div className="home-macros">{[['Protein','protein','var(--prot)'],['Carbs','carbs','var(--carb)'],['Fat','fat','var(--fat)']].map(([label,key,color])=><div key={key}><div>{label}</div><div style={{margin:'10px 0'}}><Bar value={mac[key]} max={goals[key]} color={color} height={5}/></div><strong>{Math.round(mac[key])}<span className="helper"> / {goals[key]} g</span></strong><p className="helper">{Math.round(Math.abs(goals[key]-mac[key]))} g {mac[key]>goals[key]?'over':'left'}</p></div>)}</div>
-          <div className="home-fiber"><span>Fiber</span><span>{Math.round(mac.fiber)} / {goals.fiber} g</span></div>
-        </section>
-        <section className="card home-diary"><div className="section-heading"><h2>Your food diary</h2><span className="helper">{meals.length} entr{meals.length===1?'y':'ies'}</span></div>
-          {MEAL_TYPES.map(type=>{const group=meals.filter(m=>m.mealType===type);return <div className="home-meal-group" key={type}><div className="meal-group-header"><div className="meal-group-name">{type}</div><span className="helper" style={{marginLeft:'auto'}}>{group.length?`${Math.round(totals(group).calories)} kcal`:'Ready when you are'}</span><button className="meal-add" aria-label={`Log ${type.toLowerCase()}`} onClick={()=>onOpenAddFood(type)}><IcoPlus size={15}/></button></div>{group.map(m=><MealRow key={m.id} meal={m} onDelete={onDeleteMeal} onEdit={setEditingMeal}/>)}</div>;})}
-        </section>
-      </div><div className="home-column">
-        <section className="card home-panel"><div className="section-heading"><h2>Hydration</h2><IcoWater size={19}/></div><div className="home-water">{Math.round(water)} <span>/ {goals.water} oz</span></div><p className="helper">{water>=goals.water?'Daily goal reached':`${Math.round(goals.water-water)} oz to your daily goal`}</p><div className="water-segments" aria-hidden="true">{Array.from({length:8},(_,i)=><span key={i} style={{background:i<pct(water,goals.water)*8?'var(--accent)':'var(--card3)'}}/>)}</div><div className="water-btns">{[8,16].map(oz=><button className="w-btn" key={oz} onClick={()=>onAddWater(oz)}>+ {oz} oz</button>)}<button className="w-custom" aria-label="Custom water amount" onClick={()=>setShowWater(true)}>···</button></div></section>
-        <section className="card home-panel"><h2>Daily check-ins</h2><div className="home-checkin"><IcoFlame size={19}/><div><strong>Movement</strong><p className="helper">{workouts.length?`${workouts.length} workout${workouts.length===1?'':'s'} · ${Math.round(bur)} kcal`:'No workout logged'}</p></div><button className="text-action" onClick={()=>setShowWorkout(true)}>Log</button></div><div className="home-checkin"><IcoMoon size={19}/><div><strong>Sleep</strong><p className="helper">{lastSleep?`${lastSleep.hours.toFixed(1)} h · ${fmtShort(lastSleep.bedDate)}`:'No sleep logged'}</p></div><button className="text-action" onClick={()=>setShowSleep(true)}>Log</button></div><div className="home-checkin"><IcoScale size={19}/><div><strong>Weight</strong><p className="helper">{day.weight?`${day.weight} lb`:'No weight logged'}</p></div><button className="text-action" onClick={onLogWeight}>Log</button></div></section>
-        {workouts.length>0&&<section className="card home-panel"><h2>Workouts</h2>{workouts.map(w=><div className="workout-row" key={w.id}><div className="workout-info"><div className="workout-name">{w.name}</div><div className="helper">{w.duration} min · {w.caloriesBurned} kcal</div></div><button className="icon-btn icon-btn-del" aria-label={`Remove ${w.name}`} onClick={()=>onDeleteWorkout(w.id)}><IcoX size={13}/></button></div>)}</section>}
-      </div></div>
-      {showWater&&<WaterModal onSave={oz=>{onAddWater(oz);setShowWater(false);}} onClose={()=>setShowWater(false)}/>}
-      {showWorkout&&<WorkoutModal onSave={w=>{onAddWorkout(w);setShowWorkout(false);}} onClose={()=>setShowWorkout(false)}/>}
-      {showSleep&&<SleepModal onSave={s=>{onLogSleep(s);setShowSleep(false);}} onClose={()=>setShowSleep(false)}/>}
-      {editingMeal&&<AddFoodModal foodLibrary={foodLibrary} days={days} initialMeal={editingMeal} dateLabel={fmtFull(day.date)} onSave={m=>{onEditMeal(editingMeal.id,m);setEditingMeal(null);}} onAddToLibrary={onAddToLibrary} onClose={()=>setEditingMeal(null)}/>}
+  const IcoDumbbell=({size=20})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9v6m12-6v6M3 10v4m18-4v4M6 12h12M8 6v12m8-12v12"/></svg>;
+  const IcoFood=({size=20})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M4 3v5c0 4 6 4 6 0V3M7 3v18M18 3c-3 3-3 7 0 9h2V3h-2v18"/></svg>;
+  const IcoSettings=()=><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="var(--card)"/><circle cx="15" cy="17" r="3" fill="var(--card)"/></svg>;
+  function ViewHeading({eyebrow,title,subtitle,children}) {return <div className="view-heading"><div><p className="eyebrow">{eyebrow}</p><h1>{title}</h1>{subtitle&&<p className="view-subtitle">{subtitle}</p>}</div><div className="heading-actions">{children}</div></div>;}
+  function RoutineTile({tone,icon,title,value,detail,onOpen,onLog}) {
+    return <section className={`card routine-tile ${tone}`}><div className="routine-top"><span>{title}</span><span className="routine-symbol" aria-hidden="true">{icon}</span></div><strong className="routine-value">{value}</strong><p className="helper">{detail}</p><div className="routine-actions"><button className="text-action" onClick={onOpen}>View <IcoChev size={14}/></button><button className="round-action" aria-label={`Log ${title.toLowerCase()}`} onClick={onLog}><IcoPlus size={16}/></button></div></section>;
+  }
+  function EmptyState({icon,title,description,action,onClick}) {return <div className="empty-state"><div className="empty-icon">{icon}</div><h3>{title}</h3>{description&&<p>{description}</p>}{action&&<button className="btn btn-ghost" onClick={onClick}>{action}</button>}</div>;}
+  const durationLabel=h=>`${Math.floor(h)}h ${Math.round((h%1)*60)}m`;
+  function MacroSummary({meals,goals}) {
+    const mac=totals(meals), unknown=meals.filter(m=>m.nutritionMode==='calories').length;
+    return <><div className="macro-grid">{[['protein','Protein','var(--prot)'],['carbs','Carbs','var(--carb)'],['fat','Fat','var(--fat)']].map(([key,label,color])=><div key={key}><span className="macro-label"><i style={{background:color}}/>{label}</span><div className="macro-value">{Math.round(mac[key])}<small> / {goals[key]} g</small></div><Bar value={mac[key]} max={goals[key]} color={color}/></div>)}</div>{unknown>0&&<p className="helper macro-note">Macros exclude {unknown} calorie-only {unknown===1?'entry':'entries'}.</p>}</>;
+  }
+  function NutritionSummary({day,goals,profile,compact=false}) {
+    const mac=totals(day.meals||[]), allowance=profile.includeExerciseCalories===false?0:burned(day.workouts), budget=Number(goals.calories)+allowance, left=budget-mac.calories;
+    return <section className={`card nutrition-summary ${compact?'compact':''}`}><div className="section-heading"><h2><IcoFood size={20}/> Daily fuel</h2><span className="tag tag-lime">Nutrition</span></div><div className="fuel-body"><Ring value={mac.calories} max={budget} size={compact?214:190} stroke={10} color="var(--ink)"><div><div className="ring-number">{Math.round(mac.calories).toLocaleString()}</div><div className="helper">kcal eaten</div></div></Ring><div className="fuel-totals"><div className="remaining">{Math.round(Math.abs(left)).toLocaleString()}<span>kcal {left>=0?'remaining':'over target'}</span></div><div className="target-line"><span>Daily target</span><strong>{goals.calories.toLocaleString()}</strong></div>{allowance>0&&<div className="target-line"><span>Workout allowance</span><strong>+{Math.round(allowance)}</strong></div>}</div></div>{profile.trackingMode!=='calories'&&<MacroSummary meals={day.meals||[]} goals={goals}/>}</section>;
+  }
+  function WeekChart({days,sleepLogs,date,metric='calories',count=7,onNavigate}) {
+    const entries=Array.from({length:count},(_,i)=>{const d=addDays(date,i-count+1),day=days[d];let value=null;
+      if(metric==='calories')value=day?.meals?.length?totals(day.meals).calories:null;
+      if(metric==='water')value=day?.waterOz??null;
+      if(metric==='sleep')value=FTHealth.sleepOn(sleepLogs,d).length?FTHealth.sleepHours(sleepLogs,d):null;
+      if(metric==='workouts')value=day?.workouts?.length?day.workouts.reduce((s,w)=>s+(Number(w.duration)||0),0):null;
+      return {date:d,value};});
+    const max=Math.max(...entries.map(e=>e.value||0),1),color={calories:'var(--accent)',water:'var(--water)',sleep:'var(--sleep)',workouts:'var(--training)'}[metric],unit={calories:'kcal',water:'oz',sleep:'h',workouts:'min'}[metric];
+    return <div className={`week-chart ${count>7?'chart-dense':''}`} aria-label={`${metric} over ${count} days`}><div className="chart-bars">{entries.map(e=><button key={e.date} className={`chart-column ${e.date===date?'selected':''}`} onClick={()=>onNavigate?.(e.date)} title={`${fmtShort(e.date)}: ${e.value===null?'Not logged':`${Math.round(e.value*10)/10} ${unit}`}`} aria-label={`${fmtShort(e.date)}: ${e.value===null?'Not logged':`${Math.round(e.value*10)/10} ${unit}`}`}><span className="chart-value">{e.value===null?'—':Math.round(e.value*10)/10}</span><span className="bar-space"><span className="chart-bar" style={{height:e.value===null?'3px':`${Math.max(3,e.value/max*100)}%`,background:e.value===null?'var(--border2)':color,opacity:e.date===date?1:.62}}/></span><span className="chart-day">{count===7?new Date(e.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'short'}):Number(e.date.slice(-2))}</span></button>)}</div><div className="chart-caption"><span>{fmtShort(entries[0].date)}</span><span>{fmtShort(date)}</span></div></div>;
+  }
+  function FoodDiary({day,onOpenAddFood,onDeleteMeal,onEditMeal,preview=false,onNavigate}) {
+    const meals=day.meals||[];
+    return <section className="card diary-card"><div className="section-heading"><h2>{preview?'Food diary':'Your meals'} <span className="count-badge">{meals.length}</span></h2>{preview?<button className="text-action" onClick={onNavigate}>View diary <IcoChev size={12}/></button>:<span className="helper">{Math.round(totals(meals).calories)} kcal</span>}</div>
+      {preview?(meals.length?meals.slice(-3).map(m=><MealRow key={m.id} meal={m} onDelete={onDeleteMeal} onEdit={onEditMeal}/>):<EmptyState icon={<IcoFood size={25}/>} title="A fresh start for today" description="Add a meal or just its calories." action="Log your first food" onClick={()=>onOpenAddFood()}/>):[...MEAL_TYPES,...(meals.some(m=>!MEAL_TYPES.includes(m.mealType))?['Other']:[])].map(type=>{const group=meals.filter(m=>type==='Other'?!MEAL_TYPES.includes(m.mealType):m.mealType===type);return <div className="home-meal-group" key={type}><div className="meal-group-header"><span className="meal-group-name">{type}</span><span className="helper meal-total">{group.length?`${Math.round(totals(group).calories)} kcal`:'No entries yet'}</span><button className="meal-add" aria-label={`Log ${type.toLowerCase()}`} onClick={()=>onOpenAddFood(type==='Other'?null:type)}><IcoPlus size={14}/></button></div>{group.map(m=><MealRow key={m.id} meal={m} onDelete={onDeleteMeal} onEdit={onEditMeal}/>)}</div>;})}</section>;
+  }
+  function DashboardView({mode='dashboard',day,days,goals,profile,foodLibrary,sleepLogs,onDeleteMeal,onEditMeal,onAddWater,onSetWater,onAddToLibrary,onAddWorkout,onEditWorkout,onDeleteWorkout,onLogSleep,onDeleteSleep,onOpenAddFood,onQuickCalories,onNavigate,onUpdateProfile,onDeleteLibraryFood,onEditLibraryFood}) {
+    const [modal,setModal]=useState(null),[editingMeal,setEditingMeal]=useState(null),[foodTab,setFoodTab]=useState('diary');
+    const meals=day.meals||[],workouts=day.workouts||[],water=day.waterOz||0,sleep=FTHealth.sleepOn(sleepLogs,day.date),hours=FTHealth.sleepHours(sleepLogs,day.date);
+    const week=Array.from({length:7},(_,i)=>addDays(day.date,-i));
+    const weeklyWorkouts=week.flatMap(d=>days[d]?.workouts||[]),weeklySleep=week.filter(d=>FTHealth.sleepOn(sleepLogs,d).length),weeklyWater=week.filter(d=>days[d]?.waterOz!=null);
+    const quickButtons=<><button className="btn btn-ghost" onClick={()=>onQuickCalories()}>Quick calories</button><button className="btn btn-primary" onClick={()=>onOpenAddFood()}><IcoPlus size={15}/> Log food</button></>;
+    const waterPanel=<section className="card water-panel"><div className="section-heading"><h2>Hydration</h2><span className="metric-icon blue"><IcoWater size={19}/></span></div><div className="water-display"><strong key={water}>{Math.round(water)}</strong><span> / {goals.water} oz</span></div><div className="water-tank"><div style={{width:`${pct(water,goals.water)*100}%`}}/></div><p className="helper">{water>=goals.water?'Daily goal reached':`${Math.round(goals.water-water)} oz to your goal`}</p><div className="water-btns">{[8,16,24].map(oz=><button className="w-btn" key={oz} onClick={()=>onAddWater(oz)}>+ {oz} oz</button>)}<button className="w-custom" aria-label="Custom water amount" onClick={()=>setModal({type:'water'})}><IcoPlus/></button></div><button className="text-action adjust-water" onClick={()=>setModal({type:'adjust-water'})}>Adjust total</button></section>;
+    return <div className={`content tracker-view view-${mode}`}>
+      {mode==='dashboard'&&<><ViewHeading eyebrow="YOUR DAILY OVERVIEW" title={day.date===todayStr()?<>Your everyday,<br/><em>a little better.</em></>:<>Your day,<br/><em>in focus.</em></>} subtitle={day.date===todayStr()?`A little fuel, movement, and rest${profile.name?", "+profile.name.split(' ')[0]:''}.`:fmtFull(day.date)}>{quickButtons}</ViewHeading>
+        <div className="overview-grid"><NutritionSummary day={day} goals={goals} profile={profile} compact/>{waterPanel}<div className="recovery-tiles"><RoutineTile tone="sleep-tile" title="Sleep" icon={<IcoMoon size={24}/>} value={sleep.length?durationLabel(hours):'Not logged'} detail={sleep.length?`${goals.sleep} h nightly goal`:'How was last night?'} onOpen={()=>onNavigate('sleep')} onLog={()=>setModal({type:'sleep'})}/><RoutineTile tone="movement-tile" title="Workout" icon={<IcoDumbbell size={26}/>} value={workouts.length?`${workouts.reduce((sum,w)=>sum+(Number(w.duration)||0),0)} min`:'Time to move'} detail={`${weeklyWorkouts.length} ${weeklyWorkouts.length===1?'session':'sessions'} in the last 7 days`} onOpen={()=>onNavigate('workouts')} onLog={()=>setModal({type:'workout'})}/></div></div>
+        <div className="overview-bottom"><FoodDiary day={day} onOpenAddFood={onOpenAddFood} onDeleteMeal={onDeleteMeal} onEditMeal={setEditingMeal} preview onNavigate={()=>onNavigate('nutrition')}/><section className="card week-panel"><div className="section-heading"><div><h2>Your week at a glance</h2><p className="helper">Calories · last 7 days</p></div><button className="text-action" onClick={()=>onNavigate('history')}>Trends <IcoChev size={12}/></button></div><WeekChart days={days} sleepLogs={sleepLogs} date={day.date} onNavigate={d=>onNavigate('nutrition',d)}/></section></div>
+      </>}
+      {mode==='nutrition'&&<><ViewHeading eyebrow="NUTRITION" title={<>Food for <em>your day.</em></>} subtitle="Your calories, your macros, your way.">{quickButtons}</ViewHeading><div className="view-toolbar"><div className="segmented"><button className={foodTab==='diary'?'selected':''} onClick={()=>setFoodTab('diary')}>Diary</button><button className={foodTab==='saved'?'selected':''} onClick={()=>setFoodTab('saved')}>Food database</button></div><div className="segmented" aria-label="Nutrition display"><button aria-pressed={profile.trackingMode!=='calories'} className={profile.trackingMode!=='calories'?'selected':''} onClick={()=>onUpdateProfile({trackingMode:'macros'})}>Calories + macros</button><button aria-pressed={profile.trackingMode==='calories'} className={profile.trackingMode==='calories'?'selected':''} onClick={()=>onUpdateProfile({trackingMode:'calories'})}>Calories only</button></div></div>{foodTab==='saved'?<FoodDatabase library={foodLibrary} days={days} onDelete={onDeleteLibraryFood} onEdit={onEditLibraryFood} onAdd={onAddToLibrary} onLog={m=>{onOpenAddFood(null,m);}} dateLabel={fmtFull(day.date)}/>:<div className="detail-grid"><div><FoodDiary day={day} onOpenAddFood={onOpenAddFood} onDeleteMeal={onDeleteMeal} onEditMeal={setEditingMeal}/></div><div className="detail-aside"><NutritionSummary day={day} goals={goals} profile={profile}/>{profile.trackingMode!=='calories'&&<section className="card fiber-panel"><div className="section-heading"><h2>Fiber</h2><span>{Math.round(totals(meals).fiber)} / {goals.fiber} g</span></div><Bar value={totals(meals).fiber} max={goals.fiber} color="var(--fiber)"/></section>}</div></div>}</>}
+      {mode==='workouts'&&<><ViewHeading eyebrow="MOVEMENT" title={<>Make <em>your move.</em></>} subtitle="Every session is a step forward."><button className="btn btn-primary" onClick={()=>setModal({type:'workout'})}><IcoPlus size={15}/> Log workout</button></ViewHeading><div className="stat-strip"><div><span>Selected day</span><strong>{workouts.reduce((s,w)=>s+(Number(w.duration)||0),0)} <small>min</small></strong></div><div><span>Last 7 days</span><strong>{weeklyWorkouts.length} <small>{weeklyWorkouts.length===1?'session':'sessions'}</small></strong></div><div><span>Weekly target</span><strong>{goals.workouts} <small>sessions</small></strong></div></div><div className="detail-grid"><section className="card session-list"><div className="section-heading"><h2>Your sessions</h2><span className="tag tag-orange">{workouts.length} logged</span></div>{workouts.length?workouts.map(w=><article className="session-card" key={w.id}><div className="session-header"><span className="metric-icon orange"><IcoDumbbell size={24}/></span><div><h3>{w.name}</h3><p className="helper">{w.duration||0} min{w.caloriesBurned>0?` · ${w.caloriesBurned} kcal burned`:''}</p></div><button className="icon-btn" aria-label={`Edit ${w.name}`} onClick={()=>setModal({type:'workout',record:w})}><IcoEdit size={15}/></button><button className="icon-btn icon-btn-del" aria-label={`Remove ${w.name}`} onClick={()=>onDeleteWorkout(w.id)}><IcoX/></button></div>{w.exercises?.length>0&&<div className="exercise-list">{w.exercises.map((x,i)=><div key={i}><span>{x.name}</span><strong>{x.sets} × {x.reps}{x.weight>0?` · ${x.weight} ${x.unit||'lb'}`:''}</strong></div>)}</div>}{w.notes&&<p className="session-notes">{w.notes}</p>}</article>):<EmptyState icon={<IcoDumbbell size={32}/>} title="Your next session starts here" description="Track an activity, duration, and optional exercises." action="Add a workout" onClick={()=>setModal({type:'workout'})}/>}</section><section className="card week-panel"><div className="section-heading"><h2>Time in motion</h2><span className="helper">Minutes</span></div><WeekChart days={days} sleepLogs={sleepLogs} date={day.date} metric="workouts" onNavigate={d=>onNavigate('workouts',d)}/></section></div></>}
+      {mode==='sleep'&&<><ViewHeading eyebrow="RECOVERY" title={<>Rest. Reset. <em>Repeat.</em></>} subtitle="Track nights, naps, and how you feel."><button className="btn btn-primary" onClick={()=>setModal({type:'sleep'})}><IcoPlus size={15}/> Log sleep</button></ViewHeading><div className="stat-strip sleep-stats"><div><span>Selected day</span><strong>{sleep.length?hours.toFixed(1):'—'} <small>hours</small></strong></div><div><span>7-day average · logged days</span><strong>{weeklySleep.length?(weeklySleep.reduce((s,d)=>s+FTHealth.sleepHours(sleepLogs,d),0)/weeklySleep.length).toFixed(1):'—'} <small>hours</small></strong></div><div><span>Nightly goal</span><strong>{goals.sleep} <small>hours</small></strong></div></div><div className="detail-grid"><section className="card session-list"><div className="section-heading"><h2>Your sleep</h2><span className="tag tag-violet">Wake-up day</span></div>{sleep.length?sleep.map(s=><article className="session-card" key={s.id}><div className="session-header"><span className="metric-icon violet"><IcoMoon size={24}/></span><div><h3>{durationLabel(Number(s.hours))}</h3><p className="helper">{fmt12(s.bedTime)} – {fmt12(s.wakeTime)}</p></div><button className="icon-btn" aria-label="Edit sleep log" onClick={()=>setModal({type:'sleep',record:s})}><IcoEdit size={15}/></button><button className="icon-btn icon-btn-del" aria-label="Remove sleep log" onClick={()=>onDeleteSleep(s.id)}><IcoX/></button></div><div className="sleep-meta"><span>{fmtShort(s.bedDate)} → {fmtShort(s.wakeDate||s.bedDate)}</span>{s.quality&&<span className="tag tag-violet">{s.quality}</span>}</div>{s.notes&&<p className="session-notes">{s.notes}</p>}</article>):<EmptyState icon={<IcoMoon size={32}/>} title="How was your sleep?" description="Log your bedtime and wake time to see your rhythm." action="Add sleep" onClick={()=>setModal({type:'sleep'})}/>}</section><section className="card week-panel"><div className="section-heading"><h2>Your sleep rhythm</h2><span className="helper">Hours</span></div><WeekChart days={days} sleepLogs={sleepLogs} date={day.date} metric="sleep" onNavigate={d=>onNavigate('sleep',d)}/></section></div></>}
+      {mode==='hydration'&&<><ViewHeading eyebrow="HYDRATION" title={<>Find <em>your flow.</em></>} subtitle="Small sips add up."><button className="btn btn-primary" onClick={()=>setModal({type:'water'})}><IcoPlus size={15}/> Add water</button></ViewHeading><div className="detail-grid hydration-grid">{waterPanel}<section className="card week-panel"><div className="section-heading"><h2>A steady habit</h2><span className="helper">Ounces · last 7 days</span></div><WeekChart days={days} sleepLogs={sleepLogs} date={day.date} metric="water" onNavigate={d=>onNavigate('hydration',d)}/><div className="water-week-stats"><div><strong>{weeklyWater.length?Math.round(weeklyWater.reduce((s,d)=>s+(days[d].waterOz||0),0)/weeklyWater.length):'—'} oz</strong><span>Average · logged days</span></div><div><strong>{week.filter(d=>(days[d]?.waterOz||0)>=goals.water).length} / 7</strong><span>Days reaching your goal</span></div></div></section></div></>}
+      {modal?.type==='water'&&<WaterModal onSave={v=>{onAddWater(v);setModal(null);}} onClose={()=>setModal(null)}/>}
+      {modal?.type==='adjust-water'&&<WaterModal adjust current={water} onSave={v=>{onSetWater(v);setModal(null);}} onClose={()=>setModal(null)}/>}
+      {modal?.type==='workout'&&<WorkoutModal date={day.date} initialWorkout={modal.record} onSave={w=>{modal.record?onEditWorkout(w):onAddWorkout(w);setModal(null);}} onClose={()=>setModal(null)}/>}
+      {modal?.type==='sleep'&&<SleepModal date={day.date} initialSleep={modal.record} onSave={s=>{onLogSleep(s);setModal(null);}} onClose={()=>setModal(null)}/>}
+      {editingMeal&&(editingMeal.nutritionMode==='calories'?<QuickCaloriesModal initialMeal={editingMeal} dateLabel={fmtFull(day.date)} onSave={m=>{onEditMeal(editingMeal.id,m);setEditingMeal(null);}} onClose={()=>setEditingMeal(null)}/>:<AddFoodModal foodLibrary={foodLibrary} days={days} initialMeal={editingMeal} dateLabel={fmtFull(day.date)} onSave={m=>{onEditMeal(editingMeal.id,m);setEditingMeal(null);}} onAddToLibrary={onAddToLibrary} onClose={()=>setEditingMeal(null)}/>)}
     </div>;
   }
-
-  // ── HISTORY ──────────────────────────────────────────────────────────────────
-  function HistoryView({ days, goals, onNavigate }) {
-    const last30 = Array.from({length:30}, (_,i) => addDays(todayStr(), -(i+1)));
-    return (
-      <div className="content">
-        <div className="section-label">Past 30 Days</div>
-        <div className="hist-grid">
-          {last30.map(date => {
-            const day   = days[date] || {};
-            const meals = day.meals   || [];
-            const wkts  = day.workouts|| [];
-            const mac   = totals(meals);
-            const bur   = burned(wkts);
-            const hasData = meals.length > 0 || wkts.length > 0 || (day.waterOz||0) > 0 || day.weight;
-
-            if (!hasData) {
-              return (
-                <div key={date} className="hist-card hist-card-empty" onClick={() => onNavigate(date)}>
-                  <div style={{display:'flex',alignItems:'center',justifyContent:'space-between'}}>
-                    <div>
-                      <div className="hist-date">{fmtShort(date)}</div>
-                      <div className="hist-sub">No data logged</div>
-                    </div>
-                    <div className="hist-chevron"><IcoChev dir="right" size={14}/></div>
-                  </div>
-                </div>
-              );
-            }
-
-            return (
-              <div key={date} className="hist-card" onClick={() => onNavigate(date)}>
-                <div className="hist-head">
-                  <div>
-                    <div className="hist-date">{fmtShort(date)}</div>
-                    <div className="hist-sub">
-                      {meals.length} meal{meals.length!==1?'s':''}{bur>0?` · ${bur} kcal burned`:''}
-                    </div>
-                  </div>
-                  <div style={{display:'flex',alignItems:'center',gap:10}}>
-                    {day.weight && <div className="hist-weight">{day.weight} lbs</div>}
-                    <div className="hist-chevron"><IcoChev dir="right" size={14}/></div>
-                  </div>
-                </div>
-                <div className="hist-macros">
-                  {[['Cal',Math.round(mac.calories),'var(--cal)'],['Pro',Math.round(mac.protein)+'g','var(--prot)'],
-                    ['Crb',Math.round(mac.carbs)+'g','var(--carb)'],['Fat',Math.round(mac.fat)+'g','var(--fat)'],
-                    ['Fib',Math.round(mac.fiber)+'g','var(--fiber)'],['H₂O',Math.round(day.waterOz||0)+'oz','var(--water)']].map(([l,v,c])=>(
-                    <div key={l} className="hist-m">
-                      <div className="hist-m-val" style={{color:c}}>{v}</div>
-                      <div className="hist-m-lbl">{l}</div>
-                    </div>
-                  ))}
-                </div>
-                <Bar value={mac.calories} max={goals.calories+bur} color={scColor(mac.calories,goals.calories+bur)} height={5}/>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    );
+  function HistoryView({days,goals,sleepLogs,onNavigate}) {
+    const [metric,setMetric]=useState('calories'),[range,setRange]=useState(7),[search,setSearch]=useState('');
+    const dates=[...new Set([...Object.keys(days),...FTHealth.activeSleep(sleepLogs).map(s=>s.wakeDate||s.bedDate)])].filter(Boolean).filter(d=>d.includes(search)).sort().reverse();
+    return <div className="content"><ViewHeading eyebrow="TRENDS" title={<>The bigger <em>picture.</em></>} subtitle="Your progress, one day at a time."/><section className="card trends-panel"><div className="view-toolbar"><div className="segmented">{[['calories','Calories'],['workouts','Workouts'],['sleep','Sleep'],['water','Hydration']].map(([key,label])=><button key={key} className={metric===key?'selected':''} onClick={()=>setMetric(key)}>{label}</button>)}</div><div className="segmented">{[7,30].map(n=><button key={n} className={range===n?'selected':''} onClick={()=>setRange(n)}>{n} days</button>)}</div></div><WeekChart days={days} sleepLogs={sleepLogs} date={todayStr()} metric={metric} count={range} onNavigate={onNavigate}/></section><div className="section-heading history-heading"><h2>All your days</h2><label className="history-filter"><span className="helper">Find a date</span><input className="input" aria-label="Find a date" type="date" value={search} onChange={e=>setSearch(e.target.value)}/>{search&&<button className="text-action" onClick={()=>setSearch('')}>Clear</button>}</label></div><div className="history-list">{dates.length?dates.map(date=>{const day=days[date]||{},mac=totals(day.meals||[]),sleep=FTHealth.sleepOn(sleepLogs,date);return <button className="hist-card" key={date} onClick={()=>onNavigate(date)}><div className="hist-date">{fmtShort(date)}<small>{date.slice(0,4)}</small></div><div className="history-values"><span><strong>{day.meals?.length?Math.round(mac.calories):'—'}</strong> kcal</span><span><strong>{day.waterOz??'—'}</strong> oz</span><span><strong>{sleep.length?FTHealth.sleepHours(sleepLogs,date).toFixed(1):'—'}</strong> h sleep</span><span><strong>{day.workouts?.length||0}</strong> workouts</span></div><IcoChev size={16}/></button>;}):<EmptyState icon={<IcoHist/>} title="No logs for this date" description="Your history appears as you log."/>}</div></div>;
+  }
+  function ProfileView({profile,goals,days,foodLibrary,weightLogs,sleepLogs,onUpdateProfile,onUpdateGoals,onLogWeight}) {
+    const [modal,setModal]=useState(null);
+    const exportData=()=>{const data={format:'FitTrack backup',version:2,exportedAt:new Date().toISOString(),ft_profile:profile,ft_days:days,ft_library:foodLibrary,ft_weight_logs:weightLogs,ft_sleep_logs:sleepLogs};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`FitTrack-backup-${todayStr()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+    return <div className="content"><ViewHeading eyebrow="YOUR SPACE" title={<>Your kind of <em>routine.</em></>} subtitle="A few preferences. A clearer routine."/><div className="detail-grid"><div className="settings-stack"><section className="card settings-card"><div className="section-heading"><h2>Goals</h2><button className="text-action" onClick={()=>setModal('goals')}>Edit goals</button></div><div className="settings-goals">{[['Calories',goals.calories,'kcal'],['Protein',goals.protein,'g'],['Carbs',goals.carbs,'g'],['Fat',goals.fat,'g'],['Hydration',goals.water,'oz'],['Sleep',goals.sleep,'h'],['Workouts',goals.workouts,'/ week']].map(([label,value,unit])=><div key={label}><span>{label}</span><strong>{value} <small>{unit}</small></strong></div>)}</div></section><section className="card settings-card"><h2>Tracking preferences</h2><label className="preference"><div><strong>Calorie-only view</strong><span>Hide macro totals. All existing nutrition stays saved.</span></div><input type="checkbox" checked={profile.trackingMode==='calories'} onChange={e=>onUpdateProfile({trackingMode:e.target.checked?'calories':'macros'})}/></label><label className="preference"><div><strong>Include workout calories</strong><span>Add logged calories burned to your daily allowance.</span></div><input type="checkbox" checked={profile.includeExerciseCalories!==false} onChange={e=>onUpdateProfile({includeExerciseCalories:e.target.checked})}/></label></section><section className="card settings-card"><div className="section-heading"><h2>Your data</h2><button className="btn btn-ghost btn-sm" onClick={exportData}>Export backup</button></div><p className="helper">Download your profile and every saved log as JSON.</p><p className="helper build-label">FitTrack {VERSION||'development'} · {BUILD||'source'}</p></section></div><div className="settings-stack"><section className="card settings-card"><div className="section-heading"><h2>{profile.name||'Your profile'}</h2><button className="text-action" onClick={()=>setModal('profile')}>Edit profile</button></div><div className="weight-overview"><IcoScale size={30}/><strong>{profile.currentWeight||'—'} <small>lb</small></strong><button className="btn btn-ghost btn-sm" onClick={onLogWeight}>Log weight</button></div>{profile.targetWeight&&<p className="helper">Target · {profile.targetWeight} lb</p>}</section><WeightChart logs={weightLogs||[]} targetWeight={profile.targetWeight}/>{weightLogs.length>0&&<section className="card settings-card"><h2>Recent weigh-ins</h2>{[...weightLogs].sort((a,b)=>(b.date+(b.time||'')).localeCompare(a.date+(a.time||''))).slice(0,10).map(w=><div className="weight-history" key={w.id}><span>{fmtShort(w.date)}</span><strong>{w.weight} lb</strong></div>)}</section>}</div></div>{modal==='goals'&&<EditGoalsModal goals={goals} onSave={g=>{onUpdateGoals(g);setModal(null);}} onClose={()=>setModal(null)}/>}{modal==='profile'&&<EditProfileModal profile={profile} onSave={p=>{onUpdateProfile(p);setModal(null);}} onClose={()=>setModal(null)}/>}</div>;
   }
 
-  // ── PROFILE ──────────────────────────────────────────────────────────────────
-  function ProfileView({ profile, goals, days, foodLibrary, weightLogs, sleepLogs, onUpdateProfile, onUpdateGoals, onDeleteLibraryFood, onEditLibraryFood, onLogLibraryFood }) {
-    const [showEditProfile, setShowEditProfile] = useState(false);
-    const [showEditGoals,   setShowEditGoals]   = useState(false);
-    const [showLibrary,     setShowLibrary]     = useState(false);
 
-    const ht = (profile.heightFt||5)*12+(parseInt(profile.heightIn)||10);
-    const bmiv = profile.currentWeight ? ((profile.currentWeight/(ht*ht))*703).toFixed(1) : '—';
-    const du = daysUntil(profile.targetDate);
-    const totalToLose = ((profile.startWeight||0)-(profile.targetWeight||0))||1;
-    const weightLost  = ((profile.startWeight||0)-(profile.currentWeight||0));
-    const progPct = totalToLose>0 ? Math.max(0,Math.min((weightLost/totalToLose)*100,100)).toFixed(0) : 0;
-    const sortedLogs = [...(weightLogs||[])].sort((a,b)=>(b.date+':'+(b.time||'')).localeCompare(a.date+':'+(a.time||'')));
-
-    return (
-      <div className="content">
-        <div className="profile-grid">
-          {/* ── LEFT COLUMN ── */}
-          <div className="pcol">
-            {profile.currentWeight && profile.targetWeight && (
-              <div className="goal-prog">
-                <div className="goal-prog-head">
-                  <div>
-                    <div className="goal-prog-title">Weight Goal</div>
-                    <div style={{fontSize:11,color:'var(--muted)',marginTop:3}}>
-                      {profile.currentWeight} → {profile.targetWeight} lbs
-                      {du!==null && <span style={{color:du>0?'var(--green)':'var(--red)',marginLeft:8,fontWeight:700}}>{du>0?`${du} days left`:`${Math.abs(du)}d past`}</span>}
-                    </div>
-                  </div>
-                  <div className="goal-prog-pct">{progPct}%</div>
-                </div>
-                <Bar value={parseFloat(weightLost)} max={totalToLose} color="var(--accent)" height={9}/>
-                <div style={{fontSize:11,color:'var(--muted)',marginTop:9}}>
-                  {weightLost>0 ? <><span style={{color:'var(--green)',fontWeight:700}}>{parseFloat(weightLost).toFixed(1)} lbs</span> lost · {profile.currentWeight-profile.targetWeight>0?`${(profile.currentWeight-profile.targetWeight).toFixed(1)} lbs to go`:'Goal reached'}</> : 'Log your weight daily to track progress'}
-                </div>
-              </div>
-            )}
-
-            <div className="stats-3">
-              {[['Height',`${profile.heightFt||5}'${profile.heightIn||10}"`,'var(--accent)'],
-                ['Weight', profile.currentWeight?`${profile.currentWeight}`:'—','var(--cal)'],
-                ['BMI', bmiv,'var(--green)']].map(([l,v,c])=>(
-                <div key={l} className="stat-card">
-                  <div className="stat-val" style={{color:c}}>{v}</div>
-                  <div className="stat-lbl">{l}</div>
-                </div>
-              ))}
-            </div>
-
-            <div className="action-row">
-              <button className="action-btn" onClick={()=>setShowEditProfile(true)}><IcoEdit size={14}/> Edit Profile</button>
-              <button className="action-btn" onClick={()=>setShowEditGoals(true)}><IcoTarget size={14}/> Edit Goals</button>
-            </div>
-
-            <div>
-              <div className="section-label">Daily Goals</div>
-              <div className="goals-grid">
-                {[['Calories',goals.calories,'kcal','var(--cal)'],['Protein',goals.protein,'g','var(--prot)'],
-                  ['Carbs',goals.carbs,'g','var(--carb)'],['Fat',goals.fat,'g','var(--fat)'],
-                  ['Fiber',goals.fiber,'g','var(--fiber)'],['Water',goals.water,'oz','var(--water)']].map(([l,v,u,c])=>(
-                  <div key={l} className="goal-box">
-                    <div className="goal-box-lbl">{l}</div>
-                    <div><span className="goal-box-val" style={{color:c}}>{v}</span><span className="goal-box-unit"> {u}</span></div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <div className="section-label">Food Database</div>
-              <div className="db-card" onClick={()=>setShowLibrary(true)}>
-                <div>
-                  <div style={{fontSize:14,fontWeight:700}}>Saved Foods</div>
-                  <div style={{fontSize:11,color:'var(--muted)',marginTop:3}}>{foodLibrary.length} items · search, edit & scale</div>
-                </div>
-                <IcoChev dir="right" size={16}/>
-              </div>
-            </div>
-          </div>
-
-          {/* ── RIGHT COLUMN ── */}
-          <div className="pcol">
-            <WeightChart logs={weightLogs||[]} targetWeight={profile.targetWeight}/>
-
-            {sortedLogs.length > 0 && (
-              <div>
-                <div className="section-label">Weight Log</div>
-                <div className="weight-log">
-                  {sortedLogs.slice(0,14).map(e=>(
-                    <div key={e.id} className="weight-entry">
-                      <div>
-                        <div className="weight-entry-date">{fmtShort(e.date)}</div>
-                        {e.time && <div style={{fontSize:9,color:'var(--muted)',marginTop:1,fontWeight:600}}>{fmt12(e.time)}</div>}
-                      </div>
-                      <div className="weight-entry-val">{e.weight} lbs</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <SleepChart logs={sleepLogs||[]}/>
-          </div>
-        </div>
-
-        {showEditProfile && <EditProfileModal profile={profile} onSave={p=>{onUpdateProfile(p);setShowEditProfile(false);}} onClose={()=>setShowEditProfile(false)}/>}
-        {showEditGoals   && <EditGoalsModal   goals={goals}     onSave={g=>{onUpdateGoals(g);setShowEditGoals(false);}}   onClose={()=>setShowEditGoals(false)}/>}
-        {showLibrary     && <FoodLibraryModal library={foodLibrary} days={days} onDelete={onDeleteLibraryFood} onEdit={onEditLibraryFood} onLog={onLogLibraryFood} onClose={()=>setShowLibrary(false)}/>}
-      </div>
-    );
+  function Onboarding({onComplete}) {
+    const [name,setName]=useState(''),[mode,setMode]=useState('macros'),[calories,setCalories]=useState(String(DEFAULT_GOALS.calories)),[water,setWater]=useState(String(DEFAULT_GOALS.water));
+    return <div className="onboard"><div className="onboard-inner"><p className="eyebrow">WELCOME TO FITTRACK</p><h1 className="onboard-title">Build a routine that fits.</h1><p className="onboard-sub">Food, movement, sleep, and water. All in one place.</p><form className="onboard-card" onSubmit={e=>{e.preventDefault();if(FTHealth.positive(calories)&&FTHealth.positive(water))onComplete({name:name.trim(),trackingMode:mode,includeExerciseCalories:false,goals:{...DEFAULT_GOALS,calories:Number(calories),water:Number(water)}});}}><label className="field"><span className="field-lbl">Your name (optional)</span><input className="input" value={name} onChange={e=>setName(e.target.value)} autoComplete="given-name"/></label><div className="row2"><label className="field"><span className="field-lbl">Calorie target (kcal)</span><input className="input" type="number" min="1" value={calories} onChange={e=>setCalories(e.target.value)} required/></label><label className="field"><span className="field-lbl">Water target (oz)</span><input className="input" type="number" min="1" value={water} onChange={e=>setWater(e.target.value)} required/></label></div><div className="field"><span className="field-lbl">How would you like to track food?</span><div className="segmented">{[['macros','Calories + macros'],['calories','Calories only']].map(([key,label])=><button type="button" key={key} className={mode===key?'selected':''} aria-pressed={mode===key} onClick={()=>setMode(key)}>{label}</button>)}</div></div><p className="helper">You can adjust every goal in Settings.</p><button className="btn btn-primary onboarding-start" disabled={!FTHealth.positive(calories)||!FTHealth.positive(water)}>Get started</button></form></div></div>;
   }
 
-  // ── ONBOARDING ───────────────────────────────────────────────────────────────
-  function Onboarding({ onComplete }) {
-    const [f, setF] = useState({ name:'', heightFt:5, heightIn:10, currentWeight:'', targetWeight:'', targetDate:'' });
-    const [g, setG] = useState({...DEFAULT_GOALS});
-    const s  = k => e => setF(v=>({...v,[k]:e.target.value}));
-    const gs = k => e => setG(v=>({...v,[k]:parseFloat(e.target.value)||0}));
-    return (
-      <div className="onboard">
-        <div className="onboard-inner">
-          <div className="onboard-mark">
-            <svg width="30" height="30" viewBox="0 0 28 28" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M14 4v8m0 0c0 0-3-4-6-4m6 4c0 0 3-4 6-4M4 20c2-4 5-8 10-8s8 4 10 8"/>
-            </svg>
-          </div>
-          <div className="onboard-title">FitTrack</div>
-          <div className="onboard-sub">Set up your profile to get started</div>
-          <div className="onboard-card">
-            <div className="ob-section">About You</div>
-            <div className="field"><div className="field-lbl">Name (optional)</div><input className="input" placeholder="Your name" value={f.name} onChange={s('name')}/></div>
-            <div className="row2">
-              <div className="field"><div className="field-lbl">Height (ft)</div><input className="input" type="number" value={f.heightFt} onChange={s('heightFt')}/></div>
-              <div className="field"><div className="field-lbl">Height (in)</div><input className="input" type="number" value={f.heightIn} onChange={s('heightIn')}/></div>
-            </div>
-            <div className="row2">
-              <div className="field"><div className="field-lbl">Current Weight (lbs)</div><input className="input" type="number" inputMode="decimal" placeholder="183" value={f.currentWeight} onChange={s('currentWeight')}/></div>
-              <div className="field"><div className="field-lbl">Target Weight (lbs)</div><input className="input" type="number" inputMode="decimal" placeholder="170" value={f.targetWeight} onChange={s('targetWeight')}/></div>
-            </div>
-            <div className="field"><div className="field-lbl">Target Date</div><input className="input" type="date" value={f.targetDate} onChange={s('targetDate')}/></div>
-            <div className="ob-section">Daily Goals</div>
-            <div className="row2">
-              <div className="field"><div className="field-lbl" style={{color:'var(--cal)'}}>Calories</div><input className="input" type="number" value={g.calories} onChange={gs('calories')}/></div>
-              <div className="field"><div className="field-lbl" style={{color:'var(--water)'}}>Water (oz)</div><input className="input" type="number" value={g.water} onChange={gs('water')}/></div>
-            </div>
-            <div className="row4">
-              <div className="field"><div className="field-lbl" style={{color:'var(--prot)'}}>Protein g</div><input className="input" type="number" value={g.protein} onChange={gs('protein')}/></div>
-              <div className="field"><div className="field-lbl" style={{color:'var(--carb)'}}>Carbs g</div><input className="input" type="number" value={g.carbs} onChange={gs('carbs')}/></div>
-              <div className="field"><div className="field-lbl" style={{color:'var(--fat)'}}>Fat g</div><input className="input" type="number" value={g.fat} onChange={gs('fat')}/></div>
-              <div className="field"><div className="field-lbl" style={{color:'var(--fiber)'}}>Fiber g</div><input className="input" type="number" value={g.fiber} onChange={gs('fiber')}/></div>
-            </div>
-            <button className="btn btn-primary" style={{width:'100%',marginTop:8,padding:14,fontSize:15}}
-              onClick={() => onComplete({ name:f.name, heightFt:parseInt(f.heightFt)||5, heightIn:parseInt(f.heightIn)||10, currentWeight:parseFloat(f.currentWeight)||null, startWeight:parseFloat(f.currentWeight)||null, targetWeight:parseFloat(f.targetWeight)||null, targetDate:f.targetDate||'', goals:g })}>
-              Get Started
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // ── APP ──────────────────────────────────────────────────────────────────────
-  // ── SYNC & ENVIRONMENT ───────────────────────────────────────────────────────
-
-  /* Subscribes to FTSync's connection state so the UI can reflect it. */
   function useSyncState() {
     const [state, setState] = useState(() => FTSync.state());
     useEffect(() => FTSync.onChange(setState), []);
@@ -1539,6 +1189,8 @@
       prevToday.current = today;
     }, [today]);
     const [tab,        setTab]        = useState('dashboard');
+    const [showQuick,setShowQuick]=useState(false);
+    const [undoAction,setUndoAction]=useState(null);
     const [showWL,     setWL]         = useState(false);
     const [showAddFood,setShowAddFood]= useState(false);
     const [mealType, setMealType] = useState(null);
@@ -1583,7 +1235,7 @@
 
     const goals = profile?.goals ? { ...DEFAULT_GOALS, ...profile.goals } : DEFAULT_GOALS;
     const isToday = date === today;
-    const getDay   = d => days[d] || { date:d, meals:[], workouts:[], waterOz:0, weight:null };
+    const getDay = d => ({meals:[],workouts:[],waterOz:0,weight:null,...days[d],date:d});
     /* Every change stamps the day, because sync resolves same-day conflicts by
      * recency and needs something better than the whole blob's timestamp. */
     const updateDay= (d, fn) => setDays(prev => ({
@@ -1599,16 +1251,25 @@
     const addMeal       = m  => updateDay(date, d => ({ ...d, meals:[...(d.meals||[]),m] }));
     const deleteMeal = id => {setUndoMeal({date,meal:days[date]?.meals.find(m=>m.id===id)}); updateDay(date, d => ({...d,meals:(d.meals||[]).filter(m=>m.id!==id),removed:tombstone(d,id)}));};
     const editMeal      = (id,u) => updateDay(date, d => ({ ...d, meals:(d.meals||[]).map(m=>m.id===id?{...u,id,updatedAt:Date.now()}:m) }));
-    const addWater      = oz => updateDay(date, d => ({ ...d, waterOz:Math.max(0,(d.waterOz||0)+oz) }));
+    const addWater = oz => {if(!FTHealth.positive(oz))return;setUndoAction({type:'water',date,value:days[date]?.waterOz||0});updateDay(date,d=>({...d,waterOz:Math.round(((d.waterOz||0)+oz)*100)/100}));};
+    const setWater = value => {if(!FTHealth.finite(value)||value<0)return;setUndoAction({type:'water',date,value:days[date]?.waterOz||0});updateDay(date,d=>({...d,waterOz:value}));};
+    const editWorkout = w => updateDay(date,d=>({...d,workouts:(d.workouts||[]).map(old=>old.id===w.id?{...old,...w,updatedAt:Date.now()}:old)}));
     const addWorkout    = w  => updateDay(date, d => ({ ...d, workouts:[...(d.workouts||[]),w] }));
-    const deleteWorkout = id => updateDay(date, d => ({ ...d, workouts:(d.workouts||[]).filter(w=>w.id!==id), removed:tombstone(d,id) }));
+    const deleteWorkout = id => {setUndoAction({type:'workout',date,record:days[date]?.workouts?.find(w=>w.id===id)});updateDay(date,d=>({...d,workouts:(d.workouts||[]).filter(w=>w.id!==id),removed:tombstone(d,id)}));};
     const logWeight     = ({weight,time}) => {
       updateDay(date, d=>({...d,weight}));
       setProfile(p=>({...p,currentWeight:weight}));
       setWeightLogs(prev=>[...prev,{id:Date.now(),date,time,weight}]);
       setWL(false);
     };
-    const logSleep      = s  => setSleepLogs(prev=>[...prev,s]);
+    const logSleep = s => {setSleepLogs(prev=>prev.some(x=>x.id===s.id)?prev.map(x=>x.id===s.id?{...x,...s,updatedAt:Date.now()}:x):[...prev,s]);if(s.wakeDate!==date)setNotice('Sleep saved to '+fmtFull(s.wakeDate)+'.');};
+    const deleteSleep = id => {setUndoAction({type:'sleep',record:sleepLogs.find(s=>s.id===id)});setSleepLogs(prev=>prev.map(s=>s.id===id?{...s,deleted:true,updatedAt:Date.now()}:s));};
+    const undoChange = () => {const u=undoAction;if(!u)return;
+      if(u.type==='water')updateDay(u.date,d=>({...d,waterOz:u.value}));
+      if(u.type==='workout'&&u.record)updateDay(u.date,d=>({...d,workouts:[...(d.workouts||[]),{...u.record,id:FTFood.id(),updatedAt:Date.now()}]}));
+      if(u.type==='sleep'&&u.record)setSleepLogs(prev=>prev.map(s=>s.id===u.record.id?{...u.record,deleted:false,updatedAt:Date.now()}:s));
+      setUndoAction(null);
+    };
     const addToLib = f => setFoodLib(prev => [...prev, {...f,updatedAt:Date.now()}]);
     const deleteFromLib = id => {setFoodLib(prev=>prev.map(f=>f.id===id?{...f,archived:true,updatedAt:Date.now()}:f));setNotice('Food archived. Past logs remain linked. Restore it from Archived in the food database.');};
     const removeFromLib = () => {};
@@ -1648,100 +1309,30 @@
       );
     }
 
-    const relSub = isToday ? 'Today' : (() => { const dd=daysUntil(date); return dd<0?`${-dd} days ago`:`in ${dd} days`; })();
-
-    return (
-      <>
-      <EnvBanner/>
-      <div className="app">
-        {/* ── SIDEBAR ── */}
-        <aside className="sidebar">
-          <div className="brand">
-            <div className="brand-mark">
-              <svg width="22" height="22" viewBox="0 0 28 28" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M14 4v8m0 0c0 0-3-4-6-4m6 4c0 0 3-4 6-4M4 20c2-4 5-8 10-8s8 4 10 8"/>
-              </svg>
-            </div>
-            <div className="brand-text">FitTrack</div>
-          </div>
-          <div className="nav-cap">Menu</div>
-          <nav className="nav">
-            {[['dashboard',<IcoDash/>,'Today'],['database',<IcoSearch/>,'Food database'],['history',<IcoHist/>,'History'],['profile',<IcoProf/>,'Goals & Profile']].map(([t,icon,lbl])=>(
-              <button key={t} className={`nav-item ${tab===t?'active':''}`} onClick={()=>setTab(t)}>
-                <span className="nav-ico">{icon}</span><span className="nav-label">{lbl}</span>
-              </button>
-            ))}
-          </nav>
-          <div className="sidebar-foot">
-            <button className="weight-chip-side" onClick={()=>setWL(true)}>
-              <span className="nav-ico"><IcoScale size={20}/></span>
-              <div className="ws-block">
-                <div className="ws-k">Weight</div>
-                <div className="ws-v">{currentDay.weight ? `${currentDay.weight} lbs` : 'Log now'}</div>
-              </div>
-            </button>
-          </div>
-        </aside>
-
-        {/* ── MAIN ── */}
-        <div className="main">
-          <header className="topbar">
-            <div className="topbar-left">
-              {tab==='dashboard' ? (
-                <div className="datenav">
-                  <button className="date-btn" onClick={()=>setDate(d=>addDays(d,-1))}><IcoChev dir="left" size={15}/></button>
-                  <div className="datenav-label">
-                    <div className="datenav-main">{fmtFull(date)}</div>
-                    <div className="datenav-sub">{relSub}</div>
-                  </div>
-                  <button className="date-btn" onClick={()=>setDate(d=>addDays(d,1))}><IcoChev dir="right" size={15}/></button>
-                  {!isToday && <button className="today-pill" onClick={()=>setDate(today)}>Jump to Today</button>}
-                </div>
-              ) : (
-                <div className="topbar-title">{tab==='history' ? 'History' : tab==='database' ? 'Food database' : 'Goals & Profile'}</div>
-              )}
-            </div>
-            <div className="topbar-right">
-              <div className="version-chip" title={BUILD ? `Build ${BUILD}` : 'Running from source — no build stamp'}>
-                {VERSION ? `v${VERSION}` : 'source'}
-              </div>
-              <SyncPill onClick={()=>setShowAccount(true)}/>
-              <button className="weight-chip" onClick={()=>setWL(true)}>{currentDay.weight ? `${currentDay.weight} lbs` : '+ Log Weight'}</button>
-              {tab==='dashboard' && <button className="btn-accent" onClick={()=>{setMealType(null);setShowAddFood(true);}}><IcoPlus size={13}/> <span className="topbar-add-label">Log Food</span></button>}
-            </div>
-          </header>
-
-          <div className="scroll-area">
-            {updateReady&&<div className="app-notice" role="status">An update is ready. Finish your current entry, then reload.<button onClick={()=>window.location.reload()}>Reload app</button></div>}
-            {notice&&<div className="app-notice" role="status">{notice}<button onClick={()=>setNotice('')} aria-label="Dismiss notification">×</button></div>}
-            {undoMeal&&<div className="app-notice" role="status">Food removed.<button onClick={()=>{if(undoMeal.meal)updateDay(undoMeal.date,d=>({...d,meals:[...(d.meals||[]),{...undoMeal.meal,id:FTFood.id(),updatedAt:Date.now()}]}));setUndoMeal(null);}}>Undo</button><button onClick={()=>setUndoMeal(null)} aria-label="Dismiss undo">×</button></div>}
-            {tab==='database'&&<div className="content"><FoodDatabase library={foodLib} days={days} onDelete={deleteFromLib} onEdit={updateInLib} onAdd={addToLib} onLog={logFoodToday} dateLabel={fmtFull(today)}/></div>}
-            {tab==='dashboard' && <DashboardView day={currentDay} days={days} goals={goals} foodLibrary={foodLib} sleepLogs={sleepLogs}
-              onDeleteMeal={deleteMeal} onEditMeal={editMeal}
-              onAddWater={addWater} onAddToLibrary={addToLib} onRemoveFromLibrary={removeFromLib}
-              onAddWorkout={addWorkout} onDeleteWorkout={deleteWorkout} onLogSleep={logSleep}
-              onLogWeight={()=>setWL(true)} onOpenGoals={()=>setTab('profile')} onOpenAddFood={type=>{setMealType(type||null);setShowAddFood(true);}}/>}
-            {tab==='history'   && <HistoryView days={days} goals={goals} onNavigate={d=>{setDate(d);setTab('dashboard');}}/>}
-            {tab==='profile'   && <ProfileView profile={profile} goals={goals} days={days} foodLibrary={foodLib}
-              weightLogs={weightLogs} sleepLogs={sleepLogs}
-              onUpdateProfile={p=>setProfile(prev=>({...prev,...p}))}
-              onUpdateGoals={g=>setProfile(prev=>({...prev,goals:g}))}
-              onDeleteLibraryFood={deleteFromLib}
-              onEditLibraryFood={updateInLib}
-              onLogLibraryFood={logFoodToday}/>}
-          </div>
-        </div>
-
-        {showWL && <LogWeightModal current={currentDay.weight} onSave={logWeight} onClose={()=>setWL(false)}/>}
-        {showAddFood && <AddFoodModal foodLibrary={foodLib} days={days} initialType={mealType} dateLabel={fmtFull(date)}
-          onSave={m=>{addMeal(m);setShowAddFood(false);}}
-          onAddToLibrary={addToLib} onRemoveFromLibrary={removeFromLib}
-          onClose={()=>setShowAddFood(false)}/>}
-        {showAccount && <AccountModal onClose={()=>setShowAccount(false)}/>}
-      </div>
-      </>
-    );
+    const navItems=[['dashboard',<IcoDash/>,'Today'],['nutrition',<IcoFood/>,'Nutrition'],['workouts',<IcoDumbbell/>,'Workouts'],['sleep',<IcoMoon size={20}/>,'Sleep'],['hydration',<IcoWater size={18}/>,'Hydration'],['history',<IcoHist/>,'Trends']];
+    const navigate=(next,nextDate)=>{setTab(next);if(nextDate)setDate(nextDate);document.querySelector('.scroll-area')?.scrollTo(0,0);};
+    const openFood=(type,meal)=>{if(meal){addMeal(meal);setNotice('Food added to '+fmtShort(date)+'.');return;}setMealType(type||null);setShowAddFood(true);};
+    return <><EnvBanner/><div className="app">
+      <aside className="sidebar"><div className="brand"><div className="brand-mark"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 13h4l3-8 4 15 3-7h4"/></svg></div><span className="brand-text">fittrack</span></div><div className="nav-cap">YOUR ROUTINE</div><nav className="nav" aria-label="Main navigation">{navItems.map(([id,icon,label])=><button key={id} title={label} aria-label={label} aria-current={tab===id?'page':undefined} className={`nav-item ${tab===id?'active':''}`} onClick={()=>navigate(id)}><span className="nav-ico">{icon}</span><span className="nav-label">{label}</span>{tab===id&&<span className="nav-dot"/>}</button>)}</nav><div className="sidebar-foot"><div className="sidebar-motto">A little<br/><em>every day.</em><span className="motto-flower" aria-hidden="true">✳</span></div><button className={`nav-item settings-nav ${tab==='profile'?'active':''}`} onClick={()=>navigate('profile')}><span className="nav-ico"><IcoSettings/></span><span className="nav-label">Settings</span></button><div className="side-profile"><span className="avatar">{(profile.name||'F')[0].toUpperCase()}</span><div className="ws-block"><strong>{profile.name||'Your space'}</strong><span>Personal workspace</span></div></div></div></aside>
+      <main className="main"><header className="topbar"><div className="topbar-left"><span className="topbar-context"><span className="topbar-greeting">{profile.name?`Hello, ${profile.name.split(' ')[0]}`:'Your daily space'}</span><span className="topbar-section">{navItems.find(n=>n[0]===tab)?.[2]||'Settings'}</span></span>{!['history','profile'].includes(tab)&&<div className="datenav"><button className="date-btn" aria-label="Previous day" onClick={()=>setDate(d=>addDays(d,-1))}><IcoChev dir="left" size={15}/></button><label className="date-picker"><span>{isToday?'Today':fmtShort(date)}</span><input aria-label="Selected date" type="date" value={date} onChange={e=>{if(e.target.value)setDate(e.target.value);}}/></label><button className="date-btn" aria-label="Next day" onClick={()=>setDate(d=>addDays(d,1))}><IcoChev size={15}/></button>{!isToday&&<button className="today-pill" onClick={()=>setDate(today)}>Jump to Today</button>}</div>}</div><div className="topbar-right"><SyncPill onClick={()=>setShowAccount(true)}/><button className="header-settings icon-btn" aria-label="Settings" onClick={()=>navigate('profile')}><IcoSettings/></button><button className="avatar top-avatar" title="Your settings" aria-label="Your settings" onClick={()=>navigate('profile')}>{(profile.name||'F')[0].toUpperCase()}</button></div></header>
+      <div className="scroll-area" tabIndex="-1">
+        {updateReady&&<div className="app-notice" role="status">An update is ready.<button onClick={()=>window.location.reload()}>Reload app</button></div>}
+        {notice&&<div className="app-notice" role="status"><span>{notice}</span><button onClick={()=>setNotice('')} aria-label="Dismiss notification"><IcoX/></button></div>}
+        {undoMeal&&<div className="app-notice" role="status"><span>Food removed.</span><button onClick={()=>{if(undoMeal.meal)updateDay(undoMeal.date,d=>({...d,meals:[...(d.meals||[]),{...undoMeal.meal,id:FTFood.id(),updatedAt:Date.now()}]}));setUndoMeal(null);}}>Undo</button><button onClick={()=>setUndoMeal(null)} aria-label="Dismiss undo"><IcoX/></button></div>}
+        {undoAction&&<div className="app-notice" role="status"><span>{undoAction.type==='water'?'Water updated.':undoAction.type==='sleep'?'Sleep removed.':'Workout removed.'}</span><button onClick={undoChange}>Undo</button><button onClick={()=>setUndoAction(null)} aria-label="Dismiss change"><IcoX/></button></div>}
+        {['dashboard','nutrition','workouts','sleep','hydration'].includes(tab)&&<DashboardView key={tab+date} mode={tab} day={currentDay} days={days} goals={goals} profile={profile} foodLibrary={foodLib} sleepLogs={sleepLogs}
+          onDeleteMeal={deleteMeal} onEditMeal={editMeal} onAddWater={addWater} onSetWater={setWater} onAddToLibrary={addToLib} onAddWorkout={addWorkout} onEditWorkout={editWorkout} onDeleteWorkout={deleteWorkout} onLogSleep={logSleep} onDeleteSleep={deleteSleep} onOpenAddFood={openFood}
+          onQuickCalories={type=>{setMealType(type||null);setShowQuick(true);}} onNavigate={navigate} onUpdateProfile={p=>setProfile(prev=>({...prev,...p}))} onDeleteLibraryFood={deleteFromLib} onEditLibraryFood={updateInLib}/>}
+        {tab==='history'&&<HistoryView days={days} goals={goals} sleepLogs={sleepLogs} onNavigate={d=>navigate('dashboard',d)}/>}
+        {tab==='profile'&&<ProfileView profile={profile} goals={goals} days={rawDays} foodLibrary={foodLib} weightLogs={weightLogs} sleepLogs={sleepLogs} onUpdateProfile={p=>setProfile(prev=>({...prev,...p}))} onUpdateGoals={g=>setProfile(prev=>({...prev,goals:g}))} onLogWeight={()=>setWL(true)}/>}
+      </div></main>
+      {showWL&&<LogWeightModal current={currentDay.weight} date={date} onSave={logWeight} onClose={()=>setWL(false)}/>}
+      {showQuick&&<QuickCaloriesModal initialType={mealType} dateLabel={fmtFull(date)} onSave={m=>{addMeal(m);setShowQuick(false);}} onClose={()=>setShowQuick(false)}/>}
+      {showAddFood&&<AddFoodModal foodLibrary={foodLib} days={days} initialType={mealType} dateLabel={fmtFull(date)} onSave={m=>{addMeal(m);setShowAddFood(false);}} onAddToLibrary={addToLib} onClose={()=>setShowAddFood(false)}/>}
+      {showAccount&&<AccountModal onClose={()=>setShowAccount(false)}/>}
+    </div></>;
   }
+
 
   ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
   </script>

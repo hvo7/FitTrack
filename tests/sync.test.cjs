@@ -21,6 +21,25 @@ test('archive revisions beat stale records; newer restores beat archives',()=>{
 test('legacy rows without revisions follow the known newer blob',()=>{
   assert.equal(merge('ft_library',[{id:1,name:'local'}],[{id:1,name:'remote'}],true)[0].name,'local');
 });
+
+test('sleep edits, soft deletion and undo survive stale device merges',()=>{
+  const original={id:'sleep',bedDate:'2026-11-12',wakeDate:'2026-11-13',hours:8};
+  const edited={...original,hours:7.5,updatedAt:10};
+  assert.equal(merge('ft_sleep_logs',[edited],[original],false)[0].hours,7.5);
+  const deleted={...edited,deleted:true,updatedAt:20};
+  assert.equal(merge('ft_sleep_logs',[deleted],[edited],false)[0].deleted,true);
+  const restored={...deleted,deleted:false,updatedAt:30};
+  assert.equal(merge('ft_sleep_logs',[deleted],[restored],true)[0].deleted,false);
+});
+
+test('workout exercise details and calorie-only metadata survive concurrent merges',()=>{
+  const local={d:{date:'d',updatedAt:10,meals:[{id:'quick',calories:450,nutritionMode:'calories',standalone:true,updatedAt:10}],workouts:[{id:'workout',exercises:[{name:'Squat',sets:3,reps:8,weight:100,unit:'lb'}],updatedAt:10}]}};
+  const remote={d:{date:'d',updatedAt:20,waterOz:32,meals:[],workouts:[{id:'workout',updatedAt:5}]}};
+  const result=merge('ft_days',local,remote,false).d;
+  assert.equal(result.meals[0].nutritionMode,'calories');
+  assert.equal(result.workouts[0].exercises[0].sets,3);
+  assert.equal(result.waterOz,32);
+});
 test('same-day distinct log additions and per-log edits survive merging',()=>{
   const local={d:{date:'d',updatedAt:10,meals:[{id:1,quantity:2,updatedAt:10}],workouts:[]}};
   const remote={d:{date:'d',updatedAt:20,meals:[{id:1,quantity:1,updatedAt:5},{id:2,quantity:3,updatedAt:20}],workouts:[]}};

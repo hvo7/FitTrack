@@ -48,7 +48,7 @@ function vendor() {
 
 const PWA_HEAD = `
   <link rel="manifest" href="./manifest.webmanifest">
-  <meta name="theme-color" content="#111722">
+  <meta name="theme-color" content="#f5f3ec">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -126,13 +126,13 @@ function build(isDev) {
     require('./package.json').version,
     isDev ? 'dev' : 'live',
     require('crypto').createHash('sha256').update(
-      ['index.html','food-model.js','theme.css','sync.js','config.js','public/sw.js','public/manifest.webmanifest'].map(f => fs.readFileSync(path.join(ROOT,f))).join('\n')
+      ['index.html','food-model.js','health-model.js','theme.css','sync.js','config.js','public/sw.js','public/manifest.webmanifest'].map(f => fs.readFileSync(path.join(ROOT,f))).join('\n')
     ).digest('hex').slice(0,12),
   ].join('-');
 
   // An old phone service worker may still control the first navigation after
   // deployment. Versioned app assets prevent it mixing new HTML with old logic.
-  if (!desktop) html = html.replace(/((?:src|href)="\.\/(?:config\.js|sync\.js|food-model\.js|theme\.css))"/g, '$1?build=' + buildId + '"');
+  if (!desktop) html = html.replace(/((?:src|href)="\.\/(?:config\.js|sync\.js|food-model\.js|health-model\.js|theme\.css))"/g, '$1?build=' + buildId + '"');
 
   html = html.replace('</head>',
     '<script>window.FT_BUILD=' + JSON.stringify(buildId) + ';</script>\n' + PWA_HEAD + '\n</head>');
@@ -145,7 +145,7 @@ function build(isDev) {
     if (to.endsWith('babel.min.js')) continue; // precompiled; not shipped
     copy(path.join(ROOT, to), path.join(OUT, to));
   }
-  for (const f of ['config.js', 'sync.js', 'food-model.js', 'theme.css']) copy(path.join(ROOT, f), path.join(OUT, f));
+  for (const f of ['config.js', 'sync.js', 'food-model.js','health-model.js', 'theme.css']) copy(path.join(ROOT, f), path.join(OUT, f));
   fs.cpSync(path.join(ROOT, 'public'), OUT, { recursive: true });
 
   // ── Cache busting ────────────────────────────────────────────────────────

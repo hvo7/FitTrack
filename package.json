@@ -1,7 +1,7 @@
 {
   "name": "fittrack",
   "productName": "FitTrack",
-  "version": "1.2.0",
+  "version": "2.1.0",
   "description": "Personal daily macro & fitness tracker — desktop, mobile and web, synced through one account",
   "private": true,
   "license": "MIT",
@@ -45,6 +45,7 @@
       "config.js",
       "sync.js",
       "food-model.js",
+      "health-model.js",
       "theme.css",
       "lib/**",
       "public/icons/**"

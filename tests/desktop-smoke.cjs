@@ -53,7 +53,7 @@ app.whenReady().then(async()=>{
   assert.equal(data.first.origin,new URL(release.origin).origin);
   assert.equal(data.first.build,release.build);
   assert.equal(data.first.status,200);
-  assert.equal(data.heading,'A little better, every day.');
+  assert.match(data.heading,/Your everyday,/);
   assert.equal(data.dev.env,'dev');assert.equal(data.dev.build,release.build);
   if(phase===2)assert.equal(data.first.preserved,'keep-me');
 }

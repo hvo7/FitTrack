@@ -12,7 +12,7 @@
 const BUILD = '__BUILD_ID__';
 const CACHE_PREFIX = 'ft-app-' + encodeURIComponent(self.registration.scope) + '-';
 const CACHE = CACHE_PREFIX + BUILD;
-const APP_ASSETS = ['config.js','sync.js','food-model.js','theme.css'];
+const APP_ASSETS = ['config.js','sync.js','food-model.js','health-model.js','theme.css'];
 
 const PRECACHE = [
   './',

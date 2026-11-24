@@ -15,15 +15,16 @@ const server=http.createServer((req,res)=>{
   try{
     const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
     await context.addInitScript(()=>{
+      if(!localStorage.dev__ft_profile)localStorage.setItem('dev__ft_profile',JSON.stringify({name:'Dev test'}));
       if(!localStorage.ft_profile)localStorage.setItem('ft_profile',JSON.stringify({name:'Mobile test'}));
     });
     const errors=[];const live=await context.newPage();live.on('pageerror',e=>errors.push(e.message));
     const base='http://127.0.0.1:'+server.address().port;
-    await live.goto(base+'/');await live.getByRole('heading',{name:'A little better, every day.'}).waitFor();
+    await live.goto(base+'/');await live.locator('.view-heading h1').waitFor();
     await live.evaluate(()=>navigator.serviceWorker.ready);
     await live.reload();await live.waitForFunction(()=>!!navigator.serviceWorker.controller);
     const assets=await live.locator('script[src],link[rel=stylesheet]').evaluateAll(els=>els.map(e=>e.getAttribute('src')||e.getAttribute('href')));
-    for(const name of ['sync.js','food-model.js','theme.css'])assert.ok(assets.some(url=>url.startsWith('./'+name+'?build=')),name+' is not versioned');
+    for(const name of ['sync.js','food-model.js','health-model.js','theme.css'])assert.ok(assets.some(url=>url.startsWith('./'+name+'?build=')),name+' is not versioned');
     const dev=await context.newPage();dev.on('pageerror',e=>errors.push(e.message));
     await dev.goto(base+'/dev/');
     await dev.waitForFunction(async()=>{const r=await navigator.serviceWorker.getRegistration(location.href);return r?.scope.endsWith('/dev/')&&r.active?.state==='activated';});
@@ -37,15 +38,15 @@ const server=http.createServer((req,res)=>{
     assert.equal(await live.getByLabel('Food name',{exact:true}).inputValue(),'Keep my unfinished entry');
     await live.getByRole('button',{name:'Cancel',exact:true}).click();
     await live.getByRole('button',{name:'Reload app',exact:true}).click();
-    await live.getByRole('heading',{name:'A little better, every day.'}).waitFor();
+    await live.locator('.view-heading h1').waitFor();
     const keys=await live.evaluate(()=>caches.keys());assert.ok(keys.filter(k=>k.startsWith('ft-app-')).length>=2);
     await context.setOffline(true);
     for(const page of [live,dev]){
-      await page.reload();await page.getByRole('heading',{name:'A little better, every day.'}).waitFor();
+      await page.reload();await page.locator('.view-heading h1').waitFor();
       assert.equal(await page.evaluate(()=>typeof FTFood),'object');
-      const before=await page.locator('.home-water').innerText();
+      const before=await page.locator('.water-display').innerText();
       await page.getByRole('button',{name:'+ 8 oz',exact:true}).click();
-      assert.notEqual(await page.locator('.home-water').innerText(),before);
+      assert.notEqual(await page.locator('.water-display').innerText(),before);
     }
     assert.deepEqual(errors,[]);
     console.log('PWA smoke passed: mobile layout, versioned assets, update prompt preserves in-progress entry, independent live/dev caches, offline reload and logging.');

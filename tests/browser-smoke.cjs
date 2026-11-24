@@ -27,8 +27,9 @@ const server=http.createServer((req,res)=>{
       localStorage.setItem('ft_days',JSON.stringify({'2026-09-01':{date:'2026-09-01',meals:[{id:'legacy',name:'Bread',servingSize:'60 g',calories:200,protein:8,carbs:30,fat:6,fiber:4,mealType:'Breakfast'}]},[today]:{date:today,meals:[],waterOz:64}}));
       localStorage.setItem('test-seeded','1');
     },{bread});
+    await require('./browser-fixture.cjs').routeBuild(page,root);
     await page.goto(`http://127.0.0.1:${server.address().port}`);
-    await page.getByRole('heading',{name:'A little better, every day.'}).waitFor();
+    await page.locator('.view-heading h1').waitFor();
     await page.getByRole('button',{name:'Log food',exact:true}).click();
     await page.getByRole('button',{name:/Bread.*30 g/}).click();
     const modal=page.locator('.food-log-modal');
@@ -40,7 +41,7 @@ const server=http.createServer((req,res)=>{
     assert.equal(await modal.getByLabel('Calories (kcal)').inputValue(),'150');
     await modal.getByRole('button',{name:'Add to diary'}).click();
     await page.locator('.meal-row').filter({hasText:'Bread'}).waitFor();
-    await page.getByRole('button',{name:'Food database',exact:true}).click();
+    await page.getByRole('button',{name:'Nutrition',exact:true}).click(); await page.getByRole('button',{name:'Food database',exact:true}).click();
     await page.locator('.database-row').getByRole('button',{name:'Edit',exact:true}).click();
     await page.getByLabel('Calories (kcal)').fill('200');
     await page.getByLabel('Label amount').fill('40');
@@ -52,14 +53,14 @@ const server=http.createServer((req,res)=>{
     assert.equal(await row.locator('.meal-cal-num').innerText(),'300');
     const historical=await page.evaluate(()=>FTFood.resolveDays(JSON.parse(localStorage.ft_days),JSON.parse(localStorage.ft_library))['2026-09-01'].meals[0]);
     assert.equal(historical.calories,300);assert.equal(historical.foodId,'bread');
-    await page.getByRole('button',{name:'History',exact:true}).click();
-    await page.locator('.hist-card').filter({has:page.locator('.hist-date').getByText('Tue, Sep 1',{exact:true})}).click();
+    await page.getByRole('navigation').getByRole('button',{name:'Trends',exact:true}).click();
+    await page.locator('.hist-card').filter({hasText:'Tue, Sep 1'}).click();
     assert.equal(await page.locator('.meal-cal-num').innerText(),'300');
     assert.match(await page.locator('.meal-serving').innerText(),/60 g/);
     await page.getByRole('button',{name:'Jump to Today',exact:true}).click();
-    await page.reload();await page.getByRole('heading',{name:'A little better, every day.'}).waitFor();
+    await page.reload();await page.locator('.view-heading h1').waitFor();
     assert.equal(await page.locator('.meal-cal-num').innerText(),'300');
-    await page.getByRole('button',{name:'Food database',exact:true}).click();
+    await page.getByRole('button',{name:'Nutrition',exact:true}).click(); await page.getByRole('button',{name:'Food database',exact:true}).click();
     await page.locator('.database-row').getByRole('button',{name:'Edit',exact:true}).click();
     await page.getByRole('button',{name:'Remove equivalent 1'}).click();
     await page.getByRole('button',{name:'Save food',exact:true}).click();
@@ -76,7 +77,7 @@ const server=http.createServer((req,res)=>{
     assert.equal(await page.locator('.meal-row').count(),0);
     await page.getByRole('button',{name:'Undo',exact:true}).click();
     assert.equal(await page.locator('.meal-row').count(),1);
-    await page.getByRole('button',{name:'Food database',exact:true}).click();
+    await page.getByRole('button',{name:'Nutrition',exact:true}).click(); await page.getByRole('button',{name:'Food database',exact:true}).click();
     await page.getByRole('button',{name:'+ New food',exact:true}).click();
     await page.getByLabel('Name',{exact:true}).fill('Oats');
     await page.getByLabel('Calories (kcal)').fill('100');
