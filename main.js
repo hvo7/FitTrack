@@ -56,7 +56,7 @@ function createWindow() {
     // them; the PNG is only a fallback for other platforms.
     icon: path.join(__dirname, 'public', 'icons', process.platform === 'win32' ? 'icon.ico' : 'icon-512.png'),
     autoHideMenuBar: true,
-    backgroundColor: '#f5f3ec',
+    backgroundColor: '#F0F5F1',
     show: false,
   });
 

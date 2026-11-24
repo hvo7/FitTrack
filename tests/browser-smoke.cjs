@@ -41,7 +41,7 @@ const server=http.createServer((req,res)=>{
     assert.equal(await modal.getByLabel('Calories (kcal)').inputValue(),'150');
     await modal.getByRole('button',{name:'Add to diary'}).click();
     await page.locator('.meal-row').filter({hasText:'Bread'}).waitFor();
-    await page.getByRole('button',{name:'Nutrition',exact:true}).click(); await page.getByRole('button',{name:'Food database',exact:true}).click();
+    await page.getByRole('button',{name:'Settings',exact:true}).click();
     await page.locator('.database-row').getByRole('button',{name:'Edit',exact:true}).click();
     await page.getByLabel('Calories (kcal)').fill('200');
     await page.getByLabel('Label amount').fill('40');
@@ -60,7 +60,7 @@ const server=http.createServer((req,res)=>{
     await page.getByRole('button',{name:'Jump to Today',exact:true}).click();
     await page.reload();await page.locator('.view-heading h1').waitFor();
     assert.equal(await page.locator('.meal-cal-num').innerText(),'300');
-    await page.getByRole('button',{name:'Nutrition',exact:true}).click(); await page.getByRole('button',{name:'Food database',exact:true}).click();
+    await page.getByRole('button',{name:'Settings',exact:true}).click();
     await page.locator('.database-row').getByRole('button',{name:'Edit',exact:true}).click();
     await page.getByRole('button',{name:'Remove equivalent 1'}).click();
     await page.getByRole('button',{name:'Save food',exact:true}).click();
@@ -77,7 +77,7 @@ const server=http.createServer((req,res)=>{
     assert.equal(await page.locator('.meal-row').count(),0);
     await page.getByRole('button',{name:'Undo',exact:true}).click();
     assert.equal(await page.locator('.meal-row').count(),1);
-    await page.getByRole('button',{name:'Nutrition',exact:true}).click(); await page.getByRole('button',{name:'Food database',exact:true}).click();
+    await page.getByRole('button',{name:'Settings',exact:true}).click();
     await page.getByRole('button',{name:'+ New food',exact:true}).click();
     await page.getByLabel('Name',{exact:true}).fill('Oats');
     await page.getByLabel('Calories (kcal)').fill('100');
@@ -109,7 +109,7 @@ const server=http.createServer((req,res)=>{
       assert.equal(overflow,false,`Overflow at ${width}px`);
       if(width===390)await page.screenshot({path:path.join(root,'home-mobile.png'),fullPage:true});
     }
-    await page.getByRole('button',{name:'Log food',exact:true}).click();
+    await page.getByRole('button',{name:'Add a log'}).click();await page.getByRole('dialog').getByRole('button',{name:/^Food/}).click();
     await page.getByRole('button',{name:/Bread corrected.*40 g/}).click();
     assert.equal(await modal.evaluate(el=>el.scrollWidth>el.clientWidth+2),false,'Food modal overflows at 320px');
     await page.screenshot({path:path.join(root,'logging-mobile.png'),fullPage:true});

@@ -48,10 +48,10 @@ function vendor() {
 
 const PWA_HEAD = `
   <link rel="manifest" href="./manifest.webmanifest">
-  <meta name="theme-color" content="#f5f3ec">
+  <meta name="theme-color" content="#F0F5F1">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="FitTrack">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
   <link rel="icon" href="./icons/icon-192.png">`;

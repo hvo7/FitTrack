@@ -29,7 +29,7 @@ const server=http.createServer((req,res)=>{
     await dev.goto(base+'/dev/');
     await dev.waitForFunction(async()=>{const r=await navigator.serviceWorker.getRegistration(location.href);return r?.scope.endsWith('/dev/')&&r.active?.state==='activated';});
     await dev.reload();await dev.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.endsWith('/dev/sw.js'));
-    await live.getByRole('button',{name:'Log food',exact:true}).click();
+    await live.getByRole('button',{name:'Add a log'}).click();await live.getByRole('dialog').getByRole('button',{name:/^Food/}).click();
     await live.getByRole('button',{name:'+ Enter a new food',exact:true}).click();
     await live.getByLabel('Food name',{exact:true}).fill('Keep my unfinished entry');
     revision++;
@@ -44,6 +44,7 @@ const server=http.createServer((req,res)=>{
     for(const page of [live,dev]){
       await page.reload();await page.locator('.view-heading h1').waitFor();
       assert.equal(await page.evaluate(()=>typeof FTFood),'object');
+      await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Activity',exact:true}).click();
       const before=await page.locator('.water-display').innerText();
       await page.getByRole('button',{name:'+ 8 oz',exact:true}).click();
       assert.notEqual(await page.locator('.water-display').innerText(),before);

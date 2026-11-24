@@ -8,34 +8,36 @@ Everything here runs on free tiers: GitHub Pages for hosting, Supabase for the
 account and database.
 
 
-## FitTrack 2.1
+## FitTrack 3.0
 
-The desktop app has six focused views: **Today**, **Nutrition**, **Workouts**,
-**Sleep**, **Hydration**, and **Trends**. Settings keeps goals, weight, account
-preferences, and a JSON backup export out of the everyday logging flow.
+A clean, light look with a green accent, a manual dark mode, and four tabs:
+**Today**, **Food**, **Activity**, and **Trends**. One **Add** button (the
+centre of the phone tab bar, the top of the desktop sidebar) logs food, quick
+calories, water, sleep, or a workout from anywhere. Settings keeps goals,
+weight, appearance, saved foods, and a JSON backup export out of the everyday
+flow.
 
-- **Quick calories:** enter only calories, with an optional name. These logs
-  explicitly mark macros as untracked. The calorie-only display preference
-  hides macro totals without removing nutrition from any existing entry.
-- **Nutrition:** a meal diary and saved-food database, including the existing
-  amount conversions, linked historical corrections, archive/restore, and undo.
-- **Workouts:** activity, duration, optional calories burned, optional exercises
-  with sets/reps/weight and lb/kg, and notes. Logs can be edited or removed with
-  undo. Calories burned are never required or silently estimated.
-- **Sleep:** explicit bed and wake dates/times, optional quality and notes,
-  overnight sleep and naps, edit/remove/undo. Sleep belongs to its wake-up day.
-  The seven-day average uses only logged days.
-- **Hydration:** 8/16/24 oz shortcuts, custom amounts, an editable daily total,
-  undo, and a seven-day chart.
-- **Trends:** switch among calories, workout minutes, sleep, and water for seven
-  or thirty days. All recorded dates, including older and sleep-only dates,
-  remain accessible through the date filter and history list.
-- **Appearance:** warm ivory with sage, mist blue, sand, and apricot cards;
-  oversized editorial headings, rounded controls, and a dark navigation dock.
-  Today combines daily fuel, hydration, sleep, and movement in one view. The
-  same design carries through every tab, settings, forms, and onboarding.
-  Subtle meter, card, and page animations respect reduced-motion preferences.
-  On phones, navigation becomes a floating bottom dock.
+- **Today:** one number first, calories left, with macros underneath, three
+  tiles for water, sleep, and movement, and the last foods eaten.
+- **Food:** a meal diary with a + on every meal. **Quick calories** takes only
+  a number and an optional name, and marks macros as untracked.
+- **Activity:** water (8/16/24 oz shortcuts, a custom amount, an editable
+  total), sleep (overnight and naps, saved to the wake-up day), and workouts.
+  Sleep quality and notes, and workout calories, exercises, and notes, sit
+  behind **More details** so the default form is two or three fields.
+- **Trends:** calories, workouts, sleep, or water over seven or thirty days,
+  with every recorded date in the history list below.
+- **Settings:** goals, **Appearance** (Light or Dark), calorie-only view,
+  workout calories, profile and weight, backup export, and **Saved foods**
+  (new, edit, log, archive, restore, with the existing amount conversions and
+  linked historical corrections).
+- **Phone:** a bottom tab bar, dialogs that slide up as bottom sheets, touch
+  targets of at least 44px, 16px inputs so iOS does not zoom, and pinch zoom
+  left enabled. Every dialog takes focus, closes on Escape, and has labelled
+  fields. Animations respect reduced-motion preferences.
+
+The theme is a single optional `theme` field on the profile (`light` when
+absent), so it follows the account across devices.
 
 ### Data compatibility
 
@@ -68,10 +70,10 @@ revision/deletion, and installed-origin tests. With Playwright on NODE_PATH
 `node tests/browser-smoke.cjs` — saved foods, conversions, historical
 corrections, archive/restore, undo, and layout.
 
-`node tests/revamp-smoke.cjs` — all six views, calorie-only/macro preferences,
-workout exercises, sleep attribution, hydration corrections, preserved legacy
-records, persistence, mobile widths, keyboard dismissal, reduced motion,
-goals, weight, backup export, and first-run setup. Tests fulfill assets locally
+`node tests/revamp-smoke.cjs` — walks every button and control: the four tabs,
+the Add sheet, Today, Food, Activity, Trends, Settings, saved foods, the theme
+switch, date controls, preserved legacy records, persistence, five widths,
+44px touch targets, keyboard dismissal, reduced motion, and first-run setup. Tests fulfill assets locally
 and replace account configuration with an empty fixture; they never sign into
 or write to the user's account. Set PLAYWRIGHT_CHANNEL to chrome or msedge.
 
@@ -241,7 +243,7 @@ as it did before, saving to that one device.
 index.html                    app views, forms and React state
 food-model.js                 unit conversion, food identity and nutrition resolution
 health-model.js               sleep, calorie-only and workout validation
-theme.css                     charcoal / lime theme and responsive tracker views
+theme.css                     the whole look: light and dark tokens, layout, components
 config.js                     Supabase URL + anon key + deployed URL
 sync.js                       cloud sync, auth, environment handling
 main.js                       Electron shell

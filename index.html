@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>FitTrack</title>
   <script src="./lib/react.min.js"></script>
   <script src="./lib/react-dom.min.js"></script>
@@ -12,399 +12,6 @@
   <script src="./food-model.js"></script>
   <script src="./health-model.js"></script>
   <script src="./lib/babel.min.js"></script>
-  <style>
-    :root {
-      --bg:    #0a0b12;
-      --card:  #12141f;
-      --card2: #1a1d2b;
-      --card3: #232740;
-      --border:  #222538;
-      --border2: #2f3350;
-      --text:  #e7eaf6;
-      --muted: #8b92b5;
-      --accent: #6366f1;
-      --cal:   #f472b6;
-      --prot:  #a78bfa;
-      --carb:  #fbbf24;
-      --fat:   #fb923c;
-      --fiber: #34d399;
-      --water: #38bdf8;
-      --green: #34d399;
-      --red:   #f87171;
-      --r: 16px; --rs: 11px; --rl: 20px;
-      --sidebar: 224px;
-    }
-    * { box-sizing:border-box; margin:0; padding:0; }
-    html, body { height:100%; }
-    body {
-      font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
-      background:var(--bg); color:var(--text); overflow:hidden;
-      -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
-    }
-    #root { height:100%; }
-    button { font-family:inherit; cursor:pointer; border:none; outline:none; background:none; color:inherit; }
-    input,select,textarea { font-family:inherit; outline:none; }
-    ::selection { background:rgba(99,102,241,0.35); }
-
-    .scroll-area::-webkit-scrollbar, .modal::-webkit-scrollbar { width:11px; height:11px; }
-    .scroll-area::-webkit-scrollbar-thumb, .modal::-webkit-scrollbar-thumb { background:var(--border2); border-radius:999px; border:3px solid transparent; background-clip:padding-box; }
-    .scroll-area::-webkit-scrollbar-thumb:hover { background:#3a3f63; background-clip:padding-box; }
-    .scroll-area::-webkit-scrollbar-track, .modal::-webkit-scrollbar-track { background:transparent; }
-    #loading { position:fixed; inset:0; background:var(--bg); display:flex; align-items:center; justify-content:center; flex-direction:column; gap:16px; z-index:999; }
-    .spinner { width:38px; height:38px; border:3px solid var(--border2); border-top-color:var(--accent); border-radius:50%; animation:spin 0.75s linear infinite; }
-    @keyframes spin { to { transform:rotate(360deg); } }
-
-    /* ── APP SHELL ── */
-    .app { display:grid; grid-template-columns:var(--sidebar) 1fr; height:100vh; width:100vw; }
-
-    .sidebar { background:linear-gradient(180deg,#0e0f1a,#0b0c14); border-right:1px solid var(--border); display:flex; flex-direction:column; padding:20px 14px; gap:6px; overflow:hidden; }
-    .brand { display:flex; align-items:center; gap:12px; padding:6px 8px 20px; }
-    .brand-mark { width:40px; height:40px; border-radius:12px; background:linear-gradient(135deg,#6366f1,#a78bfa); display:flex; align-items:center; justify-content:center; flex-shrink:0; box-shadow:0 8px 20px -5px rgba(99,102,241,0.65); }
-    .brand-text { font-size:19px; font-weight:800; letter-spacing:-0.02em; white-space:nowrap; }
-    .nav-cap { font-size:9px; font-weight:800; color:var(--muted); text-transform:uppercase; letter-spacing:0.14em; padding:6px 12px; }
-    .nav { display:flex; flex-direction:column; gap:4px; flex:1; }
-    .nav-item { display:flex; align-items:center; gap:13px; padding:11px 13px; border-radius:12px; color:var(--muted); font-size:14px; font-weight:600; transition:all 0.15s; white-space:nowrap; }
-    .nav-item:hover { background:var(--card); color:var(--text); }
-    .nav-item.active { background:rgba(99,102,241,0.13); color:#cdd0ff; }
-    .nav-item.active .nav-ico { color:var(--accent); }
-    .nav-ico { display:flex; align-items:center; justify-content:center; width:20px; flex-shrink:0; }
-    .nav-label { white-space:nowrap; }
-    .sidebar-foot { margin-top:auto; }
-    .weight-chip-side { width:100%; display:flex; align-items:center; gap:12px; padding:11px 13px; border-radius:12px; background:var(--card); border:1px solid var(--border); transition:all 0.15s; }
-    .weight-chip-side:hover { border-color:var(--accent); }
-    .weight-chip-side .nav-ico { color:var(--accent); }
-    .ws-k { font-size:9px; color:var(--muted); font-weight:800; text-transform:uppercase; letter-spacing:0.08em; }
-    .ws-v { font-size:13px; font-weight:700; margin-top:1px; }
-
-    .main { display:flex; flex-direction:column; height:100vh; min-width:0; overflow:hidden; }
-    .topbar { flex-shrink:0; height:68px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; padding:0 26px; gap:14px; background:rgba(10,11,18,0.8); backdrop-filter:blur(10px); }
-    .topbar-left { min-width:0; display:flex; align-items:center; }
-    .topbar-title { font-size:21px; font-weight:800; letter-spacing:-0.02em; }
-    .topbar-right { display:flex; align-items:center; gap:10px; flex-shrink:0; }
-    .datenav { display:flex; align-items:center; gap:9px; }
-    .date-btn { width:35px; height:35px; border-radius:10px; background:var(--card); border:1px solid var(--border); color:var(--muted); display:flex; align-items:center; justify-content:center; transition:all 0.15s; flex-shrink:0; }
-    .date-btn:hover { color:var(--text); border-color:var(--border2); background:var(--card2); }
-    .datenav-label { text-align:center; min-width:200px; }
-    .datenav-main { font-size:15px; font-weight:700; letter-spacing:-0.01em; white-space:nowrap; }
-    .datenav-sub { font-size:10px; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:0.1em; margin-top:1px; }
-    .today-pill { padding:8px 13px; border-radius:10px; background:rgba(99,102,241,0.13); border:1px solid rgba(99,102,241,0.3); color:var(--accent); font-size:12px; font-weight:700; white-space:nowrap; transition:all 0.15s; }
-    .today-pill:hover { background:rgba(99,102,241,0.22); }
-    .weight-chip { padding:10px 15px; border-radius:11px; background:var(--card); border:1px solid var(--border); font-size:13px; font-weight:700; color:var(--text); transition:all 0.15s; white-space:nowrap; }
-    .weight-chip:hover { border-color:var(--accent); color:var(--accent); }
-    .btn-accent { display:flex; align-items:center; gap:7px; padding:10px 17px; border-radius:11px; background:var(--accent); color:#fff; font-size:13px; font-weight:700; transition:all 0.15s; white-space:nowrap; box-shadow:0 4px 14px -3px rgba(99,102,241,0.55); }
-    .btn-accent:hover { background:#5457e0; transform:translateY(-1px); }
-    .btn-accent:active { transform:translateY(0); }
-
-    .scroll-area { flex:1; overflow-y:auto; overflow-x:hidden; min-height:0; }
-    .content { padding:24px 26px 52px; max-width:1480px; margin:0 auto; width:100%; }
-    .section-label { font-size:10px; font-weight:800; color:var(--muted); text-transform:uppercase; letter-spacing:0.13em; margin-bottom:11px; }
-
-    .card { background:var(--card); border-radius:var(--r); border:1px solid var(--border); overflow:hidden; }
-
-    /* ── DASHBOARD GRID ── */
-    .dash-grid { display:grid; grid-template-columns:360px 1fr; gap:18px; align-items:start; }
-    .dash-left { display:flex; flex-direction:column; gap:16px; position:sticky; top:0; }
-    .dash-right { display:flex; flex-direction:column; gap:18px; min-width:0; }
-
-    /* ── CALORIES ── */
-    .cal-card { padding:24px 20px 20px; text-align:center; }
-    .cal-ring-row { display:flex; justify-content:center; margin-bottom:18px; }
-    .ring-big { font-size:32px; font-weight:800; line-height:1; letter-spacing:-0.03em; }
-    .ring-sub { font-size:11px; color:var(--muted); margin-top:5px; font-weight:600; }
-    .cal-badge { display:inline-block; font-size:13px; font-weight:700; padding:8px 18px; border-radius:999px; margin-bottom:18px; }
-    .cal-stats { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-    .cal-stat { background:var(--card2); border-radius:var(--rs); border:1px solid var(--border); padding:13px 8px; }
-    .cal-stat-val { font-size:19px; font-weight:800; letter-spacing:-0.02em; }
-    .cal-stat-lbl { font-size:9px; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:0.08em; margin-top:4px; }
-
-    /* ── MACROS ── */
-    .macro-card { padding:18px; }
-    .macro-rings { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
-    .mc { display:flex; flex-direction:column; align-items:center; gap:9px; }
-    .mc-name { font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:0.07em; }
-    .mc-rem { font-size:9px; font-weight:700; padding:3px 9px; border-radius:999px; }
-
-    /* ── BARS ── */
-    .bar-row { margin-bottom:14px; }
-    .bar-row:last-child { margin-bottom:0; }
-    .bar-meta { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:6px; }
-    .bar-name { font-size:12px; font-weight:700; }
-    .bar-nums { font-size:11px; }
-    .bar-track { background:rgba(255,255,255,0.06); border-radius:999px; overflow:hidden; }
-    .bar-fill { border-radius:999px; transition:width 0.6s cubic-bezier(0.4,0,0.2,1); }
-
-    /* ── ACTIVITY MINI CARDS ── */
-    .activity-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:16px; align-items:start; }
-    .mini-card { background:var(--card); border:1px solid var(--border); border-radius:var(--r); padding:18px; display:flex; flex-direction:column; }
-    .mini-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
-    .mini-title { display:flex; align-items:center; gap:9px; font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.07em; color:var(--muted); }
-    .mini-ico { width:28px; height:28px; border-radius:9px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
-    .water-num { font-size:30px; font-weight:800; color:var(--water); line-height:1; letter-spacing:-0.03em; }
-    .water-unit { font-size:13px; color:var(--muted); margin-left:3px; font-weight:600; }
-    .water-btns { display:flex; gap:7px; margin-top:14px; }
-    .w-btn { flex:1; padding:9px 2px; background:rgba(56,189,248,0.09); border:1px solid rgba(56,189,248,0.22); border-radius:9px; color:var(--water); font-size:12px; font-weight:700; transition:all 0.15s; }
-    .w-btn:hover { background:rgba(56,189,248,0.2); }
-    .w-custom { padding:9px 13px; background:var(--card2); border:1px solid var(--border2); border-radius:9px; color:var(--muted); font-size:13px; font-weight:700; transition:all 0.15s; }
-    .w-custom:hover { color:var(--text); }
-    .burned-num { font-size:27px; font-weight:800; color:var(--green); letter-spacing:-0.03em; }
-    .sleep-num { font-size:27px; font-weight:800; letter-spacing:-0.03em; }
-    .sleep-lbl { font-size:11px; color:var(--muted); font-weight:600; margin-top:4px; }
-    .log-mini-btn { display:flex; align-items:center; justify-content:center; gap:6px; padding:10px; border-radius:10px; font-size:12px; font-weight:700; transition:all 0.15s; width:100%; margin-top:14px; }
-    .log-mini-btn.green { background:rgba(52,211,153,0.1); border:1px solid rgba(52,211,153,0.25); color:var(--green); }
-    .log-mini-btn.green:hover { background:rgba(52,211,153,0.2); }
-    .log-mini-btn.purple { background:rgba(167,139,250,0.1); border:1px solid rgba(167,139,250,0.25); color:var(--prot); }
-    .log-mini-btn.purple:hover { background:rgba(167,139,250,0.2); }
-    .workout-row { display:flex; align-items:center; gap:10px; padding:9px 0; border-top:1px solid var(--border); }
-    .workout-dot { width:8px; height:8px; border-radius:50%; background:var(--green); flex-shrink:0; }
-    .workout-info { flex:1; min-width:0; }
-    .workout-name { font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    .workout-detail { font-size:10px; color:var(--muted); margin-top:1px; }
-    .workout-kcal { font-size:13px; font-weight:800; color:var(--green); flex-shrink:0; }
-
-    /* ── MEALS ── */
-    .meals-bar { display:flex; align-items:center; justify-content:space-between; margin-bottom:13px; }
-    .meals-title { font-size:17px; font-weight:800; letter-spacing:-0.01em; }
-    .meal-group-header { display:flex; align-items:center; gap:9px; padding:14px 16px 9px; }
-    .meal-group-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
-    .meal-group-name { font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:0.1em; }
-    .meal-row { display:flex; align-items:center; gap:13px; padding:13px 16px; border-top:1px solid var(--border); transition:background 0.12s; }
-    .meal-row:hover { background:rgba(255,255,255,0.02); }
-    .meal-badge { border-radius:11px; display:flex; align-items:center; justify-content:center; font-weight:800; flex-shrink:0; letter-spacing:-0.02em; }
-    .meal-info { flex:1; min-width:0; }
-    .meal-name { font-size:14px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    .meal-serving { font-size:11px; color:var(--muted); margin-top:2px; }
-    .meal-pills { display:flex; gap:5px; margin-top:7px; flex-wrap:wrap; }
-    .version-chip { font-size:10px; font-weight:700; color:var(--muted); letter-spacing:0.02em; padding:4px 8px; border-radius:7px; background:var(--card2); border:1px solid var(--border); white-space:nowrap; cursor:default; }
-    .pill { font-size:10px; font-weight:700; padding:3px 8px; border-radius:7px; letter-spacing:0.02em; }
-    .meal-cal-block { text-align:right; flex-shrink:0; }
-    .meal-cal-num { font-size:16px; font-weight:800; letter-spacing:-0.02em; }
-    .meal-cal-lbl { font-size:9px; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:0.06em; }
-    .icon-btn { width:32px; height:32px; border-radius:9px; display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.15s; }
-    .icon-btn-edit { background:rgba(99,102,241,0.1); color:var(--accent); }
-    .icon-btn-edit:hover { background:rgba(99,102,241,0.22); }
-    .icon-btn-del { background:rgba(248,113,113,0.1); color:var(--red); }
-    .icon-btn-del:hover { background:rgba(248,113,113,0.22); }
-    .empty-state { padding:52px 16px; text-align:center; }
-    .empty-state-title { font-size:15px; font-weight:700; margin-bottom:6px; }
-    .empty-state-sub { font-size:13px; color:var(--muted); }
-
-    .ring-wrap { position:relative; display:inline-block; }
-    .ring-center { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
-
-    /* ── MODALS ── */
-    .overlay { position:fixed; inset:0; background:rgba(6,7,12,0.72); backdrop-filter:blur(4px); display:flex; align-items:center; justify-content:center; z-index:200; padding:24px; }
-    .modal { background:var(--card); border-radius:var(--rl); border:1px solid var(--border2); padding:26px; width:100%; max-width:500px; max-height:90vh; overflow-y:auto; animation:fadeScale 0.2s cubic-bezier(0.16,1,0.3,1); box-shadow:0 24px 64px -12px rgba(0,0,0,0.65); }
-    @keyframes fadeScale { from { opacity:0; transform:scale(0.96) translateY(10px); } to { opacity:1; transform:scale(1) translateY(0); } }
-    .modal-handle { display:none; }
-    .modal-title { font-size:19px; font-weight:800; margin-bottom:18px; letter-spacing:-0.02em; }
-    .field { margin-bottom:14px; }
-    .field-lbl { font-size:10px; font-weight:800; color:var(--muted); text-transform:uppercase; letter-spacing:0.1em; margin-bottom:7px; }
-    .input { width:100%; padding:12px 13px; background:var(--card2); border:1.5px solid var(--border); border-radius:var(--rs); color:var(--text); font-size:15px; transition:all 0.15s; }
-    .input:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(99,102,241,0.15); }
-    .input::placeholder { color:var(--muted); }
-    .row2 { display:flex; gap:10px; }
-    .row2 .field { flex:1; }
-    .row4 { display:flex; gap:9px; }
-    .row4 .field { flex:1; }
-    .meal-type-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
-    .mt-btn { padding:11px 4px; border-radius:var(--rs); background:var(--card2); border:1.5px solid var(--border); color:var(--muted); font-size:12px; font-weight:700; display:flex; flex-direction:column; align-items:center; gap:6px; transition:all 0.15s; }
-    .mt-btn:hover { border-color:var(--border2); color:var(--text); }
-    .mt-dot { width:9px; height:9px; border-radius:50%; transition:all 0.15s; }
-    .mt-btn.sel { border-color:var(--accent); background:rgba(99,102,241,0.12); color:var(--text); }
-    .modal-actions { display:flex; gap:10px; margin-top:20px; }
-    .btn { display:flex; align-items:center; justify-content:center; gap:6px; padding:13px 18px; border-radius:var(--rs); font-size:14px; font-weight:700; transition:all 0.15s; }
-    .btn-primary { background:var(--accent); color:#fff; flex:1; box-shadow:0 4px 14px -3px rgba(99,102,241,0.5); }
-    .btn-primary:hover { background:#5457e0; }
-    .btn-primary:disabled { opacity:0.4; cursor:default; box-shadow:none; }
-    .btn-ghost { background:var(--card2); border:1px solid var(--border2); color:var(--text); }
-    .btn-ghost:hover { border-color:var(--muted); }
-    .btn-sm { padding:8px 14px; font-size:12px; }
-    .workout-preset-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
-    .wp-btn { padding:12px 4px; border-radius:var(--rs); background:var(--card2); border:1.5px solid var(--border); color:var(--muted); font-size:12px; font-weight:700; transition:all 0.15s; }
-    .wp-btn:hover { color:var(--text); border-color:var(--border2); }
-    .wp-btn.sel { border-color:var(--green); color:var(--green); background:rgba(52,211,153,0.1); }
-
-    /* ── FOOD SEARCH ── */
-    .lib-search-wrap { position:relative; }
-    .lib-search-icon { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--muted); pointer-events:none; display:flex; }
-    .lib-search { padding-left:38px !important; }
-    .lib-results { background:var(--card2); border:1px solid var(--border); border-radius:var(--rs); overflow:hidden; margin-top:8px; }
-    .lib-result { display:flex; align-items:center; gap:10px; padding:11px 13px; border-bottom:1px solid var(--border); cursor:pointer; transition:background 0.12s; }
-    .lib-result:last-child { border-bottom:none; }
-    .lib-result:hover { background:var(--card3); }
-    .lib-result-name { font-size:13px; font-weight:700; }
-    .lib-result-macros { font-size:10px; color:var(--muted); margin-top:3px; }
-    .lib-result-cal { font-size:15px; font-weight:800; color:var(--cal); flex-shrink:0; }
-    .lib-result-add { padding:6px 12px; border-radius:8px; background:rgba(99,102,241,0.14); color:var(--accent); font-size:11px; font-weight:700; flex-shrink:0; transition:all 0.12s; }
-    .lib-result-add:hover { background:rgba(99,102,241,0.26); }
-    .save-toggle { display:flex; align-items:center; gap:11px; padding:13px; cursor:pointer; background:rgba(99,102,241,0.07); border-radius:var(--rs); border:1px solid rgba(99,102,241,0.2); margin-top:14px; transition:all 0.15s; }
-    .save-toggle:hover { background:rgba(99,102,241,0.11); }
-    .save-toggle-box { width:19px; height:19px; border-radius:5px; border:1.5px solid var(--accent); background:var(--card2); display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.15s; }
-    .save-toggle-box.checked { background:var(--accent); }
-    .save-toggle-label { font-size:13px; font-weight:600; }
-    .divider { height:1px; background:var(--border); margin:16px 0; }
-    .divider-lbl { text-align:center; margin:-9px 0 14px; }
-    .divider-lbl span { background:var(--card); padding:0 12px; font-size:10px; font-weight:800; color:var(--muted); text-transform:uppercase; letter-spacing:0.1em; }
-    .unit-select { background:var(--card2); border:1.5px solid var(--border); border-radius:var(--rs); color:var(--text); font-size:14px; font-weight:600; padding:12px 10px; cursor:pointer; -webkit-appearance:none; appearance:none; text-align:center; transition:all 0.15s; min-width:96px; }
-    .unit-select:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(99,102,241,0.15); }
-    .unit-select option { background:var(--card2); }
-    .sleep-hours-preview { text-align:center; padding:18px; background:var(--card2); border-radius:var(--rs); border:1px solid var(--border); margin-bottom:14px; }
-    .sleep-hours-big { font-size:38px; font-weight:800; letter-spacing:-0.03em; line-height:1; }
-    .sleep-hours-sub { font-size:12px; color:var(--muted); margin-top:6px; font-weight:500; }
-
-    /* ── HISTORY ── */
-    .hist-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:14px; }
-    .hist-card { background:var(--card); border:1px solid var(--border); border-radius:var(--r); padding:16px 18px; cursor:pointer; transition:all 0.15s; }
-    .hist-card:hover { border-color:var(--accent); transform:translateY(-2px); }
-    .hist-card-empty { opacity:0.5; }
-    .hist-card-empty:hover { opacity:0.85; transform:none; border-color:var(--border2); }
-    .hist-head { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px; }
-    .hist-date { font-size:14px; font-weight:800; letter-spacing:-0.01em; }
-    .hist-sub { font-size:11px; color:var(--muted); margin-top:3px; }
-    .hist-weight { font-size:11px; color:var(--muted); font-weight:700; }
-    .hist-macros { display:flex; gap:8px; margin-bottom:11px; }
-    .hist-m { flex:1; text-align:center; }
-    .hist-m-val { font-size:13px; font-weight:800; }
-    .hist-m-lbl { font-size:8px; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:0.06em; margin-top:3px; }
-    .hist-chevron { color:var(--border2); display:flex; }
-
-    /* ── PROFILE ── */
-    .profile-grid { display:grid; grid-template-columns:1fr 1fr; gap:18px; align-items:start; }
-    .pcol { display:flex; flex-direction:column; gap:14px; min-width:0; }
-    .stats-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
-    .stat-card { background:var(--card); border:1px solid var(--border); border-radius:var(--r); padding:16px 12px; text-align:center; }
-    .stat-val { font-size:22px; font-weight:800; letter-spacing:-0.02em; }
-    .stat-lbl { font-size:9px; color:var(--muted); font-weight:800; text-transform:uppercase; letter-spacing:0.08em; margin-top:4px; }
-    .goal-prog { background:var(--card); border:1px solid var(--border); border-radius:var(--r); padding:18px; }
-    .goal-prog-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
-    .goal-prog-title { font-size:14px; font-weight:700; }
-    .goal-prog-pct { font-size:24px; font-weight:800; color:var(--accent); letter-spacing:-0.02em; }
-    .goals-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
-    .goal-box { background:var(--card); border:1px solid var(--border); border-radius:var(--r); padding:15px; }
-    .goal-box-lbl { font-size:10px; font-weight:800; color:var(--muted); text-transform:uppercase; letter-spacing:0.1em; margin-bottom:7px; }
-    .goal-box-val { font-size:22px; font-weight:800; letter-spacing:-0.02em; }
-    .goal-box-unit { font-size:11px; color:var(--muted); }
-    .action-row { display:flex; gap:10px; }
-    .action-btn { flex:1; padding:13px; border-radius:var(--r); background:var(--card); border:1.5px solid var(--border2); color:var(--muted); font-size:13px; font-weight:700; transition:all 0.15s; display:flex; align-items:center; justify-content:center; gap:8px; }
-    .action-btn:hover { border-color:var(--accent); color:var(--accent); }
-    .chart-card { background:var(--card); border:1px solid var(--border); border-radius:var(--r); padding:18px; }
-    .db-card { background:var(--card); border:1px solid var(--border); border-radius:var(--r); padding:16px 18px; cursor:pointer; display:flex; align-items:center; justify-content:space-between; transition:all 0.15s; }
-    .db-card:hover { border-color:var(--accent); }
-    .weight-log { display:flex; flex-direction:column; gap:7px; }
-    .weight-entry { display:flex; align-items:center; justify-content:space-between; padding:11px 14px; background:var(--card); border:1px solid var(--border); border-radius:var(--rs); }
-    .weight-entry-date { font-size:12px; color:var(--muted); font-weight:600; }
-    .weight-entry-val { font-size:15px; font-weight:800; }
-    .lib-food-row { display:flex; align-items:center; gap:11px; padding:12px 14px; border-bottom:1px solid var(--border); }
-    .lib-food-row:last-child { border-bottom:none; }
-    .lib-food-info { flex:1; min-width:0; }
-    .lib-food-name { font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    .lib-food-macros { font-size:10px; color:var(--muted); margin-top:3px; }
-    .lib-food-cal { font-size:15px; font-weight:800; color:var(--cal); flex-shrink:0; }
-
-    /* ── ONBOARDING ── */
-    .onboard { height:100%; overflow-y:auto; display:flex; flex-direction:column; align-items:center; padding:48px 20px; }
-    .onboard-inner { width:100%; max-width:440px; }
-    .onboard-mark { width:60px; height:60px; border-radius:18px; background:linear-gradient(135deg,#6366f1,#a78bfa); display:flex; align-items:center; justify-content:center; margin:0 auto 18px; box-shadow:0 12px 32px -6px rgba(99,102,241,0.6); }
-    .onboard-title { font-size:32px; font-weight:800; letter-spacing:-0.03em; text-align:center; }
-    .onboard-sub { font-size:15px; color:var(--muted); margin:6px 0 30px; text-align:center; }
-    .onboard-card { background:var(--card); border:1px solid var(--border); border-radius:var(--rl); padding:24px; }
-    .ob-section { font-size:10px; font-weight:800; color:var(--accent); text-transform:uppercase; letter-spacing:0.12em; margin:22px 0 14px; }
-    .ob-section:first-child { margin-top:0; }
-
-    /* ── RESPONSIVE ── */
-    @media (max-width:1180px) {
-      .dash-grid { grid-template-columns:1fr; }
-      .dash-left { position:static; }
-    }
-    @media (max-width:920px) {
-      :root { --sidebar:72px; }
-      .brand-text, .nav-label, .nav-cap, .ws-block { display:none; }
-      .brand { justify-content:center; padding:6px 0 20px; }
-      .nav-item { justify-content:center; padding:13px 0; }
-      .weight-chip-side { justify-content:center; padding:13px 0; gap:0; }
-      .profile-grid { grid-template-columns:1fr; }
-    }
-    @media (max-width:680px) {
-      .topbar { padding:0 16px; height:62px; }
-      .content { padding:18px 16px 44px; }
-      .datenav-label { min-width:128px; }
-      .datenav-main { font-size:13px; }
-      .topbar-add-label { display:none; }
-      .goals-grid { grid-template-columns:1fr 1fr; }
-      .weight-chip { display:none; }
-    }
-
-    /* ── PHONE: sidebar becomes a bottom tab bar ─────────────────────────── */
-    /* The icon rail works down to tablet width, but on a handset a thumb-reach
-       bottom bar is the only layout that feels like a native app. */
-    @media (max-width:560px) {
-      .app {
-        grid-template-columns:1fr;
-        grid-template-rows:1fr auto;
-        height:100dvh;
-      }
-      .main { order:1; height:auto; min-height:0; }
-      .sidebar {
-        order:2;
-        flex-direction:row;
-        align-items:stretch;
-        border-right:none;
-        border-top:1px solid var(--border);
-        padding:6px 6px calc(6px + env(safe-area-inset-bottom));
-        gap:2px;
-      }
-      .brand { display:none; }
-      .nav { display:flex; flex-direction:row; flex:1; gap:2px; }
-      .nav-item {
-        flex:1; flex-direction:column; gap:3px;
-        padding:8px 0 6px; border-radius:var(--rs);
-      }
-      .nav-label {
-        display:block; font-size:10px; font-weight:700;
-        letter-spacing:0.01em; line-height:1;
-      }
-      .sidebar-foot { margin-top:0; display:flex; }
-      .weight-chip-side { flex-direction:column; gap:3px; padding:8px 14px 6px; }
-      .topbar { padding:0 12px; padding-top:env(safe-area-inset-top); height:auto; min-height:58px; }
-      .content { padding-bottom:20px; }
-      .modal, .modal-card { max-height:88dvh; }
-    }
-
-    /* ── SYNC + ENVIRONMENT CHROME ───────────────────────────────────────── */
-    .sync-pill {
-      display:inline-flex; align-items:center; gap:6px;
-      padding:6px 10px; border-radius:999px; cursor:pointer;
-      background:var(--card2); border:1px solid var(--border2);
-      font-size:11px; font-weight:700; color:var(--muted); white-space:nowrap;
-    }
-    .sync-pill:hover { border-color:var(--accent); color:var(--text); }
-    .sync-dot { width:7px; height:7px; border-radius:50%; background:var(--muted); flex:none; }
-    .sync-dot.synced   { background:var(--green); }
-    .sync-dot.syncing  { background:var(--carb);  animation:sync-pulse 1s ease-in-out infinite; }
-    .sync-dot.error    { background:var(--red);   }
-    .sync-dot.offline  { background:var(--muted); }
-    @keyframes sync-pulse { 0%,100%{opacity:1;} 50%{opacity:0.25;} }
-    @media (max-width:560px) { .sync-pill .sync-text { display:none; } }
-
-    /* A build you can accidentally leave yourself in needs to be impossible to
-       mistake for the real thing. */
-    .env-banner {
-      display:flex; align-items:center; justify-content:center; gap:10px;
-      padding:6px 12px; padding-top:calc(6px + env(safe-area-inset-top));
-      background:linear-gradient(90deg,#7c3aed,#a855f7); color:#fff;
-      font-size:11px; font-weight:800; letter-spacing:0.08em; text-transform:uppercase;
-      flex:none;
-    }
-    .env-banner button {
-      background:rgba(255,255,255,0.18); color:#fff; padding:3px 10px;
-      border-radius:999px; font-size:10px; font-weight:800; letter-spacing:0.06em;
-    }
-    .env-banner button:hover { background:rgba(255,255,255,0.32); }
-    /* The banner is a sibling of .app, so .app has to yield its fixed height. */
-    #root { display:flex; flex-direction:column; }
-    .env-banner + .app { height:auto; flex:1; min-height:0; }
-    body.is-dev { --accent:#8b5cf6; }
-  </style>
   <link rel="stylesheet" href="./theme.css">
 </head>
 <body>
@@ -503,6 +110,27 @@
    * press can be in flight at a time, and this way it is a plain function
    * rather than a hook — safe to spread anywhere in a render. */
   let pressBeganOnBackdrop = false;
+  /* Every dialog takes focus when it opens, so Escape and Tab work from the
+   * keyboard, and hands focus back to whatever opened it. */
+  const useDialogFocus = onClose => {
+    const ref = useRef(null), close = useRef(onClose);
+    close.current = onClose;
+    useEffect(() => {
+      const previous = document.activeElement;
+      const take = () => { if (!ref.current?.contains(document.activeElement)) ref.current?.querySelector('input,select,button')?.focus(); };
+      take();
+      const timer = setTimeout(take, 30);
+      /* Focus can fall out of a dialog when the focused control is replaced,
+       * so Escape is also heard at the document for the topmost dialog. */
+      const onKey = e => {
+        const overlays = document.querySelectorAll('.overlay');
+        if (e.key === 'Escape' && overlays[overlays.length-1]?.contains(ref.current)) close.current?.();
+      };
+      document.addEventListener('keydown', onKey);
+      return () => { clearTimeout(timer); document.removeEventListener('keydown', onKey); previous?.focus?.(); };
+    }, []);
+    return ref;
+  };
   const overlayProps = onClose => ({
     className: 'overlay',
     onKeyDown: e => {
@@ -526,6 +154,7 @@
   // write is also queued to the cloud and namespaced by environment. With no
   // cloud configured this is plain localStorage, exactly as before.
   const load    = (k,d) => FTSync.load(k,d);
+  const applyTheme = theme => { const dark = theme === 'dark'; document.documentElement.dataset.theme = dark ? 'dark' : 'light'; document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0C1210' : '#F0F5F1'); };
   const save    = (k,v) => FTSync.save(k,v);
   const fmtFull = d => new Date(d+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
   const fmtShort= d => new Date(d+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
@@ -660,6 +289,7 @@
   }
 
   function AddFoodModal({ foodLibrary, days, onSave, onAddToLibrary, onClose, initialMeal, initialFood, initialType, dateLabel }) {
+    const dialogRef = useDialogFocus(onClose);
     const isEditing = !!initialMeal;
     const originalFood = initialFood || foodLibrary.find(f => initialMeal?.foodId != null && String(f.id) === String(initialMeal.foodId));
     const [selectedId, setSelectedId] = useState(originalFood?.id ?? null);
@@ -717,7 +347,7 @@
       else {delete log.foodId;log.standalone=true;}
       onSave(log);
     };
-    return <div {...overlayProps(onClose)}><div className="modal food-log-modal" role="dialog" aria-modal="true" aria-label={isEditing?'Edit food log':'Log food'}>
+    return <div {...overlayProps(onClose)}><div ref={dialogRef} className="modal food-log-modal" role="dialog" aria-modal="true" aria-label={isEditing?'Edit food log':'Log food'}>
       <div className="modal-title">{isEditing?'Edit food log':'Log food'}<div className="helper">{dateLabel || 'Selected day'}</div></div>
       <div className="meal-type-grid">{MEAL_TYPES.map(t=><button key={t} className={`mt-btn ${mealType===t?'sel':''}`} onClick={()=>setMealType(t)}>{t}</button>)}</div>
       {(selected || manual || isEditing) && <button className="btn btn-ghost btn-sm" style={{marginTop:14}} onClick={()=>setChoosing(v=>!v)}>{choosing?'Hide food search':selected?'Change linked food':'Link to a saved food'}</button>}
@@ -748,10 +378,9 @@
     return <Dialog title="Log weight" subtitle={fmtFull(date)} onClose={onClose}><form onSubmit={e=>{e.preventDefault();if(FTHealth.positive(weight)&&time)onSave({weight:Number(weight),time});}}><div className="row2"><label className="field"><span className="field-lbl">Weight (lb)</span><input className="input" type="number" min="0.01" step="any" value={weight} onChange={e=>setWeight(e.target.value)} required/></label><label className="field"><span className="field-lbl">Time</span><input className="input" type="time" value={time} onChange={e=>setTime(e.target.value)} required/></label></div><div className="modal-actions"><button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={!FTHealth.positive(weight)||!time}>Save weight</button></div></form></Dialog>;
   }
 
-  function Dialog({title, subtitle, onClose, children, wide=false}) {
-    const ref=useRef(null);
-    useEffect(()=>{const previous=document.activeElement;const timer=setTimeout(()=>ref.current?.querySelector('input,select,button')?.focus(),30);return()=>{clearTimeout(timer);previous?.focus?.();};},[]);
-    return <div {...overlayProps(onClose)}><section ref={ref} className={`modal ${wide?'modal-wide':''}`} role="dialog" aria-modal="true" aria-label={title}><div className="dialog-head"><div><h2 className="modal-title">{title}</h2>{subtitle&&<p className="helper">{subtitle}</p>}</div><button className="icon-btn" aria-label="Close dialog" onClick={onClose}><IcoX size={16}/></button></div>{children}</section></div>;
+  function Dialog({title, subtitle, onClose, children, wide=false, className=''}) {
+    const ref=useDialogFocus(onClose);
+    return <div {...overlayProps(onClose)}><section ref={ref} className={`modal ${wide?'modal-wide':''} ${className}`} role="dialog" aria-modal="true" aria-label={title}><div className="dialog-head"><div><h2 className="modal-title">{title}</h2>{subtitle&&<p className="helper">{subtitle}</p>}</div><button className="icon-btn" aria-label="Close dialog" onClick={onClose}><IcoX size={16}/></button></div>{children}</section></div>;
   }
   function QuickCaloriesModal({initialMeal, initialType, dateLabel, onSave, onClose}) {
     const [name,setName]=useState(initialMeal?.name||'');
@@ -767,16 +396,19 @@
   function WorkoutModal({initialWorkout, date, onSave, onClose}) {
     const [form,setForm]=useState(()=>({...initialWorkout,name:initialWorkout?.name||'',duration:initialWorkout?.duration||'',caloriesBurned:initialWorkout?.caloriesBurned||'',notes:initialWorkout?.notes||'',exercises:initialWorkout?.exercises||[]}));
     const [error,setError]=useState('');
+    const [more,setMore]=useState(()=>!!(initialWorkout?.exercises?.length||initialWorkout?.notes||initialWorkout?.caloriesBurned));
     const change=(key,value)=>setForm(f=>({...f,[key]:value}));
     const setExercise=(i,key,value)=>change('exercises',form.exercises.map((item,j)=>i===j?{...item,[key]:value}:item));
     const submit=e=>{e.preventDefault();const problem=FTHealth.workoutError(form);if(problem){setError(problem);return;}onSave({...form,id:initialWorkout?.id||FTFood.id(),name:form.name.trim(),duration:Number(form.duration),caloriesBurned:Number(form.caloriesBurned)||0,exercises:form.exercises.map(x=>({...x,sets:Number(x.sets),reps:Number(x.reps),weight:x.weight===''?null:Number(x.weight)})),updatedAt:Date.now()});};
-    return <Dialog title={initialWorkout?'Edit workout':'Log workout'} subtitle={fmtFull(date)} onClose={onClose} wide><form onSubmit={submit}>
+    return <Dialog title={initialWorkout?'Edit workout':'Log workout'} subtitle={fmtFull(date)} onClose={onClose}><form onSubmit={submit}>
       <div className="workout-preset-grid">{WORKOUT_PRESETS.map(p=><button type="button" key={p.name} className={`wp-btn ${form.name===p.name?'sel':''}`} onClick={()=>change('name',p.name)}>{p.name}</button>)}</div>
       <label className="field"><span className="field-lbl">Activity</span><input className="input" placeholder="e.g. Upper body" value={form.name} onChange={e=>change('name',e.target.value)} required/></label>
-      <div className="row2"><label className="field"><span className="field-lbl">Duration (min)</span><input className="input" type="number" min="1" step="any" value={form.duration} onChange={e=>change('duration',e.target.value)} required/></label><label className="field"><span className="field-lbl">Calories burned (optional)</span><input className="input" type="number" min="0" step="any" value={form.caloriesBurned} onChange={e=>change('caloriesBurned',e.target.value)} placeholder="From your tracker"/></label></div>
+      <label className="field"><span className="field-lbl">Duration (min)</span><input className="input" type="number" min="1" step="any" value={form.duration} onChange={e=>change('duration',e.target.value)} required/></label>
+      <button type="button" className="text-action more-toggle" aria-expanded={more} onClick={()=>setMore(m=>!m)}>{more?'Fewer details':'More details'}</button>
+      {more&&<><label className="field"><span className="field-lbl">Calories burned (optional)</span><input className="input" type="number" min="0" step="any" value={form.caloriesBurned} onChange={e=>change('caloriesBurned',e.target.value)} placeholder="From your tracker"/></label>
       <div className="section-heading"><h3>Exercises <span className="helper">optional</span></h3><button type="button" className="text-action" onClick={()=>change('exercises',[...form.exercises,{name:'',sets:3,reps:10,weight:'',unit:'lb'}])}>+ Add exercise</button></div>
       {form.exercises.map((x,i)=><div className="exercise-form" key={i}><label className="field exercise-name"><span className="field-lbl">Exercise {i+1}</span><input className="input" aria-label={`Exercise ${i+1} name`} value={x.name} placeholder="e.g. Bench press" onChange={e=>setExercise(i,'name',e.target.value)}/></label>{[['sets','Sets'],['reps','Reps'],['weight','Weight']].map(([key,label])=><label className="field" key={key}><span className="field-lbl">{label}</span><input className="input" aria-label={`Exercise ${i+1} ${label.toLowerCase()}`} type="number" min={key==='weight'?0:1} step={key==='weight'?'any':1} value={x[key]??''} onChange={e=>setExercise(i,key,e.target.value)}/></label>)}<label className="field"><span className="field-lbl">Unit</span><select className="input" aria-label={`Exercise ${i+1} unit`} value={x.unit||'lb'} onChange={e=>setExercise(i,'unit',e.target.value)}><option>lb</option><option>kg</option></select></label><button type="button" className="icon-btn icon-btn-del" aria-label={`Remove exercise ${i+1}`} onClick={()=>change('exercises',form.exercises.filter((_,j)=>j!==i))}><IcoX/></button></div>)}
-      <label className="field"><span className="field-lbl">Notes (optional)</span><textarea className="input" rows="2" placeholder="How did it feel?" value={form.notes} onChange={e=>change('notes',e.target.value)}/></label>
+      <label className="field"><span className="field-lbl">Notes (optional)</span><textarea className="input" rows="2" placeholder="How did it feel?" value={form.notes} onChange={e=>change('notes',e.target.value)}/></label></>}
       {error&&<p className="form-error" role="alert">{error}</p>}<div className="modal-actions"><button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary">Save workout</button></div>
     </form></Dialog>;
   }
@@ -789,11 +421,13 @@
     const [f,setF]=useState(()=>({...initialSleep,bedDate:initialSleep?.bedDate||addDays(date,-1),bedTime:initialSleep?.bedTime||'23:00',wakeDate:initialSleep?.wakeDate||date,wakeTime:initialSleep?.wakeTime||'07:00',quality:initialSleep?.quality||'',notes:initialSleep?.notes||''}));
     const change=(key,value)=>setF(v=>({...v,[key]:value}));
     const hours=FTHealth.sleepDuration(f.bedDate,f.bedTime,f.wakeDate,f.wakeTime);
+    const [more,setMore]=useState(()=>!!(initialSleep?.quality||initialSleep?.notes));
     return <Dialog title={initialSleep?'Edit sleep':'Log sleep'} subtitle="Saved to the day you wake up." onClose={onClose}><form onSubmit={e=>{e.preventDefault();if(hours!==null)onSave({...f,id:initialSleep?.id||FTFood.id(),hours,updatedAt:Date.now()});}}>
       <div className="sleep-hours-preview"><div className="sleep-hours-big">{hours===null?'—':hours.toFixed(1)}<small> h</small></div><p className="helper">Time asleep</p></div>
       <div className="row2">{[['bedDate','Bed date','date'],['bedTime','Bedtime','time'],['wakeDate','Wake date','date'],['wakeTime','Wake time','time']].map(([key,label,type])=><label className="field" key={key}><span className="field-lbl">{label}</span><input className="input" type={type} value={f[key]} onChange={e=>change(key,e.target.value)} required/></label>)}</div>
-      <label className="field"><span className="field-lbl">How did you sleep? (optional)</span><select className="input" value={f.quality} onChange={e=>change('quality',e.target.value)}><option value="">Choose a quality</option><option>Restful</option><option>Okay</option><option>Restless</option></select></label>
-      <label className="field"><span className="field-lbl">Notes (optional)</span><textarea className="input" rows="2" value={f.notes} onChange={e=>change('notes',e.target.value)}/></label>
+      <button type="button" className="text-action more-toggle" aria-expanded={more} onClick={()=>setMore(m=>!m)}>{more?'Fewer details':'More details'}</button>
+      {more&&<><label className="field"><span className="field-lbl">How did you sleep? (optional)</span><select className="input" value={f.quality} onChange={e=>change('quality',e.target.value)}><option value="">Choose a quality</option><option>Restful</option><option>Okay</option><option>Restless</option></select></label>
+      <label className="field"><span className="field-lbl">Notes (optional)</span><textarea className="input" rows="2" value={f.notes} onChange={e=>change('notes',e.target.value)}/></label></>}
       {hours===null&&<p className="form-error" role="alert">Choose a wake time after bedtime, within 24 hours.</p>}<div className="modal-actions"><button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={hours===null}>Save sleep</button></div>
     </form></Dialog>;
   }
@@ -808,33 +442,18 @@
   function EditProfileModal({ profile, onSave, onClose }) {
     const [f, setF] = useState({...profile});
     const s = k => e => setF(v=>({...v,[k]:e.target.value}));
-    return (
-      <div {...overlayProps(onClose)}>
-        <div className="modal">
-          <div className="modal-title">Edit Profile</div>
-          <div className="field"><div className="field-lbl">Name</div><input className="input" placeholder="Your name" value={f.name||''} onChange={s('name')}/></div>
-          <div className="row2">
-            <div className="field"><div className="field-lbl">Height (ft)</div><input className="input" type="number" value={f.heightFt||5} onChange={s('heightFt')}/></div>
-            <div className="field"><div className="field-lbl">Height (in)</div><input className="input" type="number" value={f.heightIn||10} onChange={s('heightIn')}/></div>
-          </div>
-          <div className="row2">
-            <div className="field"><div className="field-lbl">Current Weight</div><input className="input" type="number" inputMode="decimal" value={f.currentWeight||''} onChange={s('currentWeight')}/></div>
-            <div className="field"><div className="field-lbl">Start Weight</div><input className="input" type="number" inputMode="decimal" value={f.startWeight||''} onChange={s('startWeight')}/></div>
-          </div>
-          <div className="row2">
-            <div className="field"><div className="field-lbl">Target Weight</div><input className="input" type="number" inputMode="decimal" value={f.targetWeight||''} onChange={s('targetWeight')}/></div>
-            <div className="field"><div className="field-lbl">Target Date</div><input className="input" type="date" value={f.targetDate||''} onChange={s('targetDate')}/></div>
-          </div>
-          <div className="modal-actions">
-            <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
-            <button className="btn btn-primary" onClick={() => onSave(f)}>Save</button>
-          </div>
-        </div>
-      </div>
-    );
+    const field = (label,key,props={}) => <label className="field"><span className="field-lbl">{label}</span><input className="input" value={f[key]||''} onChange={s(key)} {...props}/></label>;
+    return <Dialog title="Edit profile" onClose={onClose}><form onSubmit={e=>{e.preventDefault();onSave(f);}}>
+      {field('Name','name',{placeholder:'Your name',autoComplete:'given-name'})}
+      <div className="row2">{field('Height (ft)','heightFt',{type:'number',min:0})}{field('Height (in)','heightIn',{type:'number',min:0})}</div>
+      <div className="row2">{field('Current weight (lb)','currentWeight',{type:'number',inputMode:'decimal',step:'any'})}{field('Start weight (lb)','startWeight',{type:'number',inputMode:'decimal',step:'any'})}</div>
+      <div className="row2">{field('Target weight (lb)','targetWeight',{type:'number',inputMode:'decimal',step:'any'})}{field('Target date','targetDate',{type:'date'})}</div>
+      <div className="modal-actions"><button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary">Save</button></div>
+    </form></Dialog>;
   }
 
   function EditFoodModal({ food, days, library = [], onSave, onClose }) {
+    const dialogRef = useDialogFocus(onClose);
     const known = FTFood.basis(food);
     const [form,setForm] = useState({...food,servingQty:known?.qty || '',servingUnit:known?.unit || 'g',portions:food.portions || []});
     const [error,setError] = useState('');
@@ -847,7 +466,7 @@
       if(impact.blocked){setError('This change removes a conversion used by past logs. Keep an equivalent for those units before saving.');return;}
       onSave({...candidate,name:candidate.name.trim(),servingQty:Number(candidate.servingQty),portions:candidate.portions.map(p=>({...p,qty:Number(p.qty)})),...FTFood.scale(candidate,1),updatedAt:Date.now()});onClose();
     };
-    return <div {...overlayProps(onClose)}><div className="modal">
+    return <div {...overlayProps(onClose)}><div ref={dialogRef} className="modal" role="dialog" aria-modal="true" aria-label={food.name?'Edit food':'New food'}>
       <div className="modal-title">{food.name?'Edit food':'New food'}</div>
       <label className="field" style={{display:'block'}}><span className="field-lbl">Name</span><input className="input" value={form.name} onChange={e=>set('name',e.target.value)}/></label>
       <div className="food-selected"><strong>Nutrition label</strong><p className="helper">All nutrition below describes this entire amount. Changing it redefines the serving; it does not rescale the values you enter.</p>
@@ -870,8 +489,8 @@
     const [logging,setLogging] = useState(null);
     const filtered = library.filter(f=>!!f.archived===archived && FTFood.nameKey(f.name).includes(FTFood.nameKey(search))).sort((a,b)=>a.name.localeCompare(b.name));
     const create = () => setEditing({id:FTFood.id(),name:'',calories:'',protein:0,carbs:0,fat:0,fiber:0,servingQty:100,servingUnit:'g',portions:[]});
-    return <><div className="section-heading"><div><h2>Food database</h2><p className="helper">One food record. Every portion. Consistent history.</p></div><button className="btn btn-primary" onClick={create}>+ New food</button></div>
-      <div className="database-toolbar"><input className="input" aria-label="Search food database" placeholder="Search foods…" value={search} onChange={e=>setSearch(e.target.value)}/><label className="check-label"><input type="checkbox" checked={archived} onChange={e=>setArchived(e.target.checked)}/> Archived</label></div>
+    return <><div className="section-heading"><div><h2>Saved foods</h2><p className="helper">Edit a food once and every past log updates.</p></div><button className="btn btn-primary" onClick={create}>+ New food</button></div>
+      <div className="database-toolbar"><input className="input" aria-label="Search saved foods" placeholder="Search foods…" value={search} onChange={e=>setSearch(e.target.value)}/><label className="check-label"><input type="checkbox" checked={archived} onChange={e=>setArchived(e.target.checked)}/> Archived</label></div>
       <p className="helper" style={{marginBottom:16}}>{filtered.length} foods · Archiving hides a food from search and keeps past logs linked.</p>
       <div className="card">{filtered.map(food=><div className="database-row" key={food.id}><div className="lib-food-info"><div className="lib-food-name">{food.name}</div><div className="helper">{food.calories} kcal · P {food.protein} g · C {food.carbs} g · F {food.fat} g · Fiber {food.fiber||0} g</div><div className="helper">Per {food.servingSize || 'unspecified serving'}{food.portions?.length ? ' · '+food.portions.map(p=>`${p.qty} ${p.unit}`).join(' = ') : ''}</div></div><div className="database-actions">{!archived&&<button className="btn btn-primary btn-sm" onClick={()=>setLogging(food)}>Log</button>}<button className="btn btn-ghost btn-sm" onClick={()=>setEditing(food)}>Edit</button><button className="btn btn-ghost btn-sm" onClick={()=>archived?onEdit({...food,archived:false,updatedAt:Date.now()}):onDelete(food.id)}>{archived?'Restore':'Archive'}</button></div></div>)}{!filtered.length&&<div className="empty-state"><div className="empty-state-title">{archived?'No archived foods':'No foods found'}</div><p className="helper">{archived?'Archived foods will appear here.':'Try a different search or add a new food.'}</p></div>}</div>
       {editing&&<EditFoodModal food={editing} library={library} days={days} onSave={f=>library.some(x=>x.id===f.id)?onEdit(f):(onAdd||onEdit)(f)} onClose={()=>setEditing(null)}/>}
@@ -921,51 +540,46 @@
     );
   }
 
-  function MealRow({ meal, onDelete, onEdit }) {
-    return (
-      <div className="meal-row">
-        <MealBadge type={meal.mealType} size={40}/>
-        <div className="meal-info">
-          <div className="meal-name">{meal.name}</div>
-          {meal.servingSize && <div className="meal-serving">{meal.servingSize}</div>}
-          <div className="helper meal-link-detail">{meal.foodId != null ? 'Linked food' : meal.standalone ? 'One-time entry' : 'Unlinked entry · edit to link a saved food'}</div>
-          {meal.nutritionIssue && <p className="form-error">{meal.nutritionIssue}</p>}
-          {meal.nutritionMode==='calories'?<span className="calorie-only-badge">Calories only · macros untracked</span>:<div className="meal-pills">
-            <span className="pill" style={{background:'rgba(167,139,250,0.14)',color:'var(--prot)'}}>P {meal.protein||0}g</span>
-            <span className="pill" style={{background:'rgba(251,191,36,0.14)',color:'var(--carb)'}}>C {meal.carbs||0}g</span>
-            <span className="pill" style={{background:'rgba(251,146,60,0.14)',color:'var(--fat)'}}>F {meal.fat||0}g</span>
-            {(meal.fiber||0) > 0 && <span className="pill" style={{background:'rgba(52,211,153,0.14)',color:'var(--fiber)'}}>Fi {meal.fiber}g</span>}
-          </div>}
-        </div>
-        <div className="meal-cal-block">
-          <div className="meal-cal-num">{meal.calories}</div>
-          <div className="meal-cal-lbl">cal</div>
-        </div>
-        <button className="icon-btn icon-btn-edit" aria-label={`Edit ${meal.name}`} onClick={() => onEdit(meal)}><IcoEdit size={13}/></button>
-        <button className="icon-btn icon-btn-del" aria-label={`Remove ${meal.name}`} onClick={() => onDelete(meal.id)}>
-          <IcoX size={12}/>
-        </button>
-      </div>
-    );
+  function MealRow({ meal, onDelete, onEdit, showType=false }) {
+    const sub=[showType&&meal.mealType, meal.servingSize, meal.nutritionMode==='calories'?'Calories only · macros untracked':`P ${meal.protein||0} · C ${meal.carbs||0} · F ${meal.fat||0}`].filter(Boolean).join(' · ');
+    return <div className="meal-row"><div className="meal-info"><div className="meal-name">{meal.name}</div><div className="meal-serving">{sub}</div>{meal.nutritionIssue && <p className="form-error">{meal.nutritionIssue}</p>}</div><div className="meal-cal-block"><span className="meal-cal-num">{meal.calories}</span><span className="meal-cal-lbl"> kcal</span></div><button className="icon-btn icon-btn-edit" aria-label={`Edit ${meal.name}`} onClick={() => onEdit(meal)}><IcoEdit size={16}/></button><button className="icon-btn icon-btn-del" aria-label={`Remove ${meal.name}`} onClick={() => onDelete(meal.id)}><IcoX size={14}/></button></div>;
   }
 
   // ── DASHBOARD ────────────────────────────────────────────────────────────────
+  const IcoPulse=({size=20})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>;
+  const IcoBars=({size=20})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>;
   const IcoDumbbell=({size=20})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9v6m12-6v6M3 10v4m18-4v4M6 12h12M8 6v12m8-12v12"/></svg>;
   const IcoFood=({size=20})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M4 3v5c0 4 6 4 6 0V3M7 3v18M18 3c-3 3-3 7 0 9h2V3h-2v18"/></svg>;
   const IcoSettings=()=><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="var(--card)"/><circle cx="15" cy="17" r="3" fill="var(--card)"/></svg>;
-  function ViewHeading({eyebrow,title,subtitle,children}) {return <div className="view-heading"><div><p className="eyebrow">{eyebrow}</p><h1>{title}</h1>{subtitle&&<p className="view-subtitle">{subtitle}</p>}</div><div className="heading-actions">{children}</div></div>;}
-  function RoutineTile({tone,icon,title,value,detail,onOpen,onLog}) {
-    return <section className={`card routine-tile ${tone}`}><div className="routine-top"><span>{title}</span><span className="routine-symbol" aria-hidden="true">{icon}</span></div><strong className="routine-value">{value}</strong><p className="helper">{detail}</p><div className="routine-actions"><button className="text-action" onClick={onOpen}>View <IcoChev size={14}/></button><button className="round-action" aria-label={`Log ${title.toLowerCase()}`} onClick={onLog}><IcoPlus size={16}/></button></div></section>;
+  function ViewHeading({title,subtitle,children}) {return <div className="view-heading"><div><h1>{title}</h1>{subtitle&&<p className="view-subtitle">{subtitle}</p>}</div>{children&&<div className="heading-actions">{children}</div>}</div>;}
+  function Tile({tone,icon,label,value,unit,detail,onClick}) {
+    return <button className={`tile tile-${tone}`} onClick={onClick} aria-label={`${label}: ${value}${unit?' '+unit:''}. Open Activity`}><span className="tile-label">{icon}{label}</span><strong className="tile-value">{value}{unit&&<small> {unit}</small>}</strong><span className="tile-detail">{detail}</span></button>;
   }
-  function EmptyState({icon,title,description,action,onClick}) {return <div className="empty-state"><div className="empty-icon">{icon}</div><h3>{title}</h3>{description&&<p>{description}</p>}{action&&<button className="btn btn-ghost" onClick={onClick}>{action}</button>}</div>;}
+  function Collapsible({label,children}) {
+    const [open,setOpen]=useState(false);
+    return <div className="collapsible"><button type="button" className="text-action" aria-expanded={open} onClick={()=>setOpen(o=>!o)}>{open?'Hide details':label}</button>{open&&children}</div>;
+  }
+  function SheetRow({tone,icon,title,detail,onClick}) {
+    return <button className="sheet-row" onClick={onClick}><span className={`sheet-ico tone-bg-${tone}`}>{icon}</span><span className="sheet-text"><strong>{title}</strong><small>{detail}</small></span></button>;
+  }
+  function AddSheet({water,goal,dateLabel,onFood,onQuick,onWater,onSleep,onWorkout,onClose}) {
+    return <Dialog title="What are you logging?" subtitle={dateLabel} onClose={onClose} className="add-sheet"><div className="sheet-rows">
+      <SheetRow tone="food" icon={<IcoFood size={20}/>} title="Food" detail="Pick a saved or recent food" onClick={onFood}/>
+      <SheetRow tone="food" icon={<IcoFlame size={20}/>} title="Quick calories" detail="Just type a number" onClick={onQuick}/>
+      <div className="sheet-row sheet-water"><span className="sheet-ico tone-bg-water"><IcoWater size={20}/></span><span className="sheet-text"><strong>Water</strong><small>{Math.round(water)} of {goal} oz</small></span><div className="water-btns">{[8,16,24].map(oz=><button className="w-btn" key={oz} aria-label={`Add ${oz} oz of water`} onClick={()=>onWater(oz)}>+ {oz}</button>)}</div></div>
+      <SheetRow tone="sleep" icon={<IcoMoon size={20}/>} title="Sleep" detail="Bedtime and wake time" onClick={onSleep}/>
+      <SheetRow tone="move" icon={<IcoPulse size={20}/>} title="Workout" detail="Activity and minutes" onClick={onWorkout}/>
+    </div></Dialog>;
+  }
+  function EmptyState({icon,title,description,action,onClick}) {return <div className="empty-state">{icon&&<div className="empty-icon">{icon}</div>}<h3>{title}</h3>{description&&<p>{description}</p>}{action&&<button className="btn btn-ghost" onClick={onClick}>{action}</button>}</div>;}
   const durationLabel=h=>`${Math.floor(h)}h ${Math.round((h%1)*60)}m`;
   function MacroSummary({meals,goals}) {
     const mac=totals(meals), unknown=meals.filter(m=>m.nutritionMode==='calories').length;
     return <><div className="macro-grid">{[['protein','Protein','var(--prot)'],['carbs','Carbs','var(--carb)'],['fat','Fat','var(--fat)']].map(([key,label,color])=><div key={key}><span className="macro-label"><i style={{background:color}}/>{label}</span><div className="macro-value">{Math.round(mac[key])}<small> / {goals[key]} g</small></div><Bar value={mac[key]} max={goals[key]} color={color}/></div>)}</div>{unknown>0&&<p className="helper macro-note">Macros exclude {unknown} calorie-only {unknown===1?'entry':'entries'}.</p>}</>;
   }
-  function NutritionSummary({day,goals,profile,compact=false}) {
+  function NutritionSummary({day,goals,profile}) {
     const mac=totals(day.meals||[]), allowance=profile.includeExerciseCalories===false?0:burned(day.workouts), budget=Number(goals.calories)+allowance, left=budget-mac.calories;
-    return <section className={`card nutrition-summary ${compact?'compact':''}`}><div className="section-heading"><h2><IcoFood size={20}/> Daily fuel</h2><span className="tag tag-lime">Nutrition</span></div><div className="fuel-body"><Ring value={mac.calories} max={budget} size={compact?214:190} stroke={10} color="var(--ink)"><div><div className="ring-number">{Math.round(mac.calories).toLocaleString()}</div><div className="helper">kcal eaten</div></div></Ring><div className="fuel-totals"><div className="remaining">{Math.round(Math.abs(left)).toLocaleString()}<span>kcal {left>=0?'remaining':'over target'}</span></div><div className="target-line"><span>Daily target</span><strong>{goals.calories.toLocaleString()}</strong></div>{allowance>0&&<div className="target-line"><span>Workout allowance</span><strong>+{Math.round(allowance)}</strong></div>}</div></div>{profile.trackingMode!=='calories'&&<MacroSummary meals={day.meals||[]} goals={goals}/>}</section>;
+    return <section className="card fuel-card"><Ring value={mac.calories} max={budget} size={184} stroke={13} color={left>=0?'var(--accent)':'var(--red)'}><div><div className="ring-number">{Math.round(Math.abs(left)).toLocaleString()}</div><div className="ring-caption">{left>=0?'calories left':'calories over'}</div></div></Ring><p className="fuel-line">{Math.round(mac.calories).toLocaleString()} eaten · {Number(goals.calories).toLocaleString()} goal{allowance>0?` · +${Math.round(allowance)} from workouts`:''}</p>{profile.trackingMode!=='calories'&&<MacroSummary meals={day.meals||[]} goals={goals}/>}</section>;
   }
   function WeekChart({days,sleepLogs,date,metric='calories',count=7,onNavigate}) {
     const entries=Array.from({length:count},(_,i)=>{const d=addDays(date,i-count+1),day=days[d];let value=null;
@@ -979,25 +593,33 @@
   }
   function FoodDiary({day,onOpenAddFood,onDeleteMeal,onEditMeal,preview=false,onNavigate}) {
     const meals=day.meals||[];
-    return <section className="card diary-card"><div className="section-heading"><h2>{preview?'Food diary':'Your meals'} <span className="count-badge">{meals.length}</span></h2>{preview?<button className="text-action" onClick={onNavigate}>View diary <IcoChev size={12}/></button>:<span className="helper">{Math.round(totals(meals).calories)} kcal</span>}</div>
-      {preview?(meals.length?meals.slice(-3).map(m=><MealRow key={m.id} meal={m} onDelete={onDeleteMeal} onEdit={onEditMeal}/>):<EmptyState icon={<IcoFood size={25}/>} title="A fresh start for today" description="Add a meal or just its calories." action="Log your first food" onClick={()=>onOpenAddFood()}/>):[...MEAL_TYPES,...(meals.some(m=>!MEAL_TYPES.includes(m.mealType))?['Other']:[])].map(type=>{const group=meals.filter(m=>type==='Other'?!MEAL_TYPES.includes(m.mealType):m.mealType===type);return <div className="home-meal-group" key={type}><div className="meal-group-header"><span className="meal-group-name">{type}</span><span className="helper meal-total">{group.length?`${Math.round(totals(group).calories)} kcal`:'No entries yet'}</span><button className="meal-add" aria-label={`Log ${type.toLowerCase()}`} onClick={()=>onOpenAddFood(type==='Other'?null:type)}><IcoPlus size={14}/></button></div>{group.map(m=><MealRow key={m.id} meal={m} onDelete={onDeleteMeal} onEdit={onEditMeal}/>)}</div>;})}</section>;
+    if(preview) return <section className="card diary-card"><div className="section-heading"><h2>{day.date===todayStr()?'Eaten today':'Eaten this day'}</h2>{meals.length>0&&<button className="text-action" onClick={onNavigate}>See all</button>}</div>{meals.length?meals.slice(-3).map(m=><MealRow key={m.id} meal={m} showType onDelete={onDeleteMeal} onEdit={onEditMeal}/>):<EmptyState title="Nothing logged yet" description="Add a meal, or just its calories." action="Add your first food" onClick={()=>onOpenAddFood()}/>}</section>;
+    return <section className="card diary-card">{[...MEAL_TYPES,...(meals.some(m=>!MEAL_TYPES.includes(m.mealType))?['Other']:[])].map(type=>{const group=meals.filter(m=>type==='Other'?!MEAL_TYPES.includes(m.mealType):m.mealType===type);return <div className="home-meal-group" key={type}><div className="meal-group-header"><span className="meal-group-name">{type}</span><span className="helper meal-total">{group.length?`${Math.round(totals(group).calories)} kcal`:'Nothing yet'}</span><button className="meal-add" aria-label={`Log ${type.toLowerCase()}`} onClick={()=>onOpenAddFood(type==='Other'?null:type)}><IcoPlus size={16}/></button></div>{group.map(m=><MealRow key={m.id} meal={m} onDelete={onDeleteMeal} onEdit={onEditMeal}/>)}</div>;})}</section>;
   }
-  function DashboardView({mode='dashboard',day,days,goals,profile,foodLibrary,sleepLogs,onDeleteMeal,onEditMeal,onAddWater,onSetWater,onAddToLibrary,onAddWorkout,onEditWorkout,onDeleteWorkout,onLogSleep,onDeleteSleep,onOpenAddFood,onQuickCalories,onNavigate,onUpdateProfile,onDeleteLibraryFood,onEditLibraryFood}) {
-    const [modal,setModal]=useState(null),[editingMeal,setEditingMeal]=useState(null),[foodTab,setFoodTab]=useState('diary');
+  function DashboardView({mode='dashboard',day,days,goals,profile,foodLibrary,sleepLogs,launch,onLaunched,onDeleteMeal,onEditMeal,onAddWater,onSetWater,onAddToLibrary,onAddWorkout,onEditWorkout,onDeleteWorkout,onLogSleep,onDeleteSleep,onOpenAddFood,onQuickCalories,onNavigate}) {
+    const [modal,setModal]=useState(null),[editingMeal,setEditingMeal]=useState(null);
+    useEffect(()=>{if(launch){setModal({type:launch.type});onLaunched();}},[launch]);
     const meals=day.meals||[],workouts=day.workouts||[],water=day.waterOz||0,sleep=FTHealth.sleepOn(sleepLogs,day.date),hours=FTHealth.sleepHours(sleepLogs,day.date);
-    const week=Array.from({length:7},(_,i)=>addDays(day.date,-i));
-    const weeklyWorkouts=week.flatMap(d=>days[d]?.workouts||[]),weeklySleep=week.filter(d=>FTHealth.sleepOn(sleepLogs,d).length),weeklyWater=week.filter(d=>days[d]?.waterOz!=null);
+    const minutes=workouts.reduce((sum,w)=>sum+(Number(w.duration)||0),0);
+    const title=day.date===todayStr()?'Today':fmtShort(day.date);
     const quickButtons=<><button className="btn btn-ghost" onClick={()=>onQuickCalories()}>Quick calories</button><button className="btn btn-primary" onClick={()=>onOpenAddFood()}><IcoPlus size={15}/> Log food</button></>;
-    const waterPanel=<section className="card water-panel"><div className="section-heading"><h2>Hydration</h2><span className="metric-icon blue"><IcoWater size={19}/></span></div><div className="water-display"><strong key={water}>{Math.round(water)}</strong><span> / {goals.water} oz</span></div><div className="water-tank"><div style={{width:`${pct(water,goals.water)*100}%`}}/></div><p className="helper">{water>=goals.water?'Daily goal reached':`${Math.round(goals.water-water)} oz to your goal`}</p><div className="water-btns">{[8,16,24].map(oz=><button className="w-btn" key={oz} onClick={()=>onAddWater(oz)}>+ {oz} oz</button>)}<button className="w-custom" aria-label="Custom water amount" onClick={()=>setModal({type:'water'})}><IcoPlus/></button></div><button className="text-action adjust-water" onClick={()=>setModal({type:'adjust-water'})}>Adjust total</button></section>;
+    const waterPanel=<section className="card act-card water-panel"><div className="section-heading"><h2 className="tone-water"><IcoWater size={18}/> Water</h2><button className="text-action adjust-water" onClick={()=>setModal({type:'adjust-water'})}>Adjust total</button></div><div className="water-display"><strong key={water}>{Math.round(water)}</strong><span> of {goals.water} oz</span></div><div className="water-tank" role="img" aria-label={`${Math.round(water)} of ${goals.water} ounces`}><div style={{width:`${pct(water,goals.water)*100}%`}}/></div><div className="water-btns">{[8,16,24].map(oz=><button className="w-btn" key={oz} onClick={()=>onAddWater(oz)}>+ {oz} oz</button>)}<button className="w-btn w-custom" aria-label="Custom water amount" onClick={()=>setModal({type:'water'})}>Other</button></div></section>;
     return <div className={`content tracker-view view-${mode}`}>
-      {mode==='dashboard'&&<><ViewHeading eyebrow="YOUR DAILY OVERVIEW" title={day.date===todayStr()?<>Your everyday,<br/><em>a little better.</em></>:<>Your day,<br/><em>in focus.</em></>} subtitle={day.date===todayStr()?`A little fuel, movement, and rest${profile.name?", "+profile.name.split(' ')[0]:''}.`:fmtFull(day.date)}>{quickButtons}</ViewHeading>
-        <div className="overview-grid"><NutritionSummary day={day} goals={goals} profile={profile} compact/>{waterPanel}<div className="recovery-tiles"><RoutineTile tone="sleep-tile" title="Sleep" icon={<IcoMoon size={24}/>} value={sleep.length?durationLabel(hours):'Not logged'} detail={sleep.length?`${goals.sleep} h nightly goal`:'How was last night?'} onOpen={()=>onNavigate('sleep')} onLog={()=>setModal({type:'sleep'})}/><RoutineTile tone="movement-tile" title="Workout" icon={<IcoDumbbell size={26}/>} value={workouts.length?`${workouts.reduce((sum,w)=>sum+(Number(w.duration)||0),0)} min`:'Time to move'} detail={`${weeklyWorkouts.length} ${weeklyWorkouts.length===1?'session':'sessions'} in the last 7 days`} onOpen={()=>onNavigate('workouts')} onLog={()=>setModal({type:'workout'})}/></div></div>
-        <div className="overview-bottom"><FoodDiary day={day} onOpenAddFood={onOpenAddFood} onDeleteMeal={onDeleteMeal} onEditMeal={setEditingMeal} preview onNavigate={()=>onNavigate('nutrition')}/><section className="card week-panel"><div className="section-heading"><div><h2>Your week at a glance</h2><p className="helper">Calories · last 7 days</p></div><button className="text-action" onClick={()=>onNavigate('history')}>Trends <IcoChev size={12}/></button></div><WeekChart days={days} sleepLogs={sleepLogs} date={day.date} onNavigate={d=>onNavigate('nutrition',d)}/></section></div>
+      {mode==='dashboard'&&<><ViewHeading title={title} subtitle={fmtFull(day.date)}>{quickButtons}</ViewHeading>
+        <div className="today-grid"><NutritionSummary day={day} goals={goals} profile={profile}/><div className="tiles">
+          <Tile tone="water" icon={<IcoWater size={16}/>} label="Water" value={Math.round(water)} unit="oz" detail={`of ${goals.water}`} onClick={()=>onNavigate('activity')}/>
+          <Tile tone="sleep" icon={<IcoMoon size={16}/>} label="Sleep" value={sleep.length?durationLabel(hours):'—'} detail={sleep.length?`goal ${goals.sleep}h`:'Not logged'} onClick={()=>onNavigate('activity')}/>
+          <Tile tone="move" icon={<IcoPulse size={16}/>} label="Move" value={minutes} unit="min" detail={`${workouts.length} ${workouts.length===1?'workout':'workouts'}`} onClick={()=>onNavigate('activity')}/>
+        </div></div>
+        <FoodDiary day={day} onOpenAddFood={onOpenAddFood} onDeleteMeal={onDeleteMeal} onEditMeal={setEditingMeal} preview onNavigate={()=>onNavigate('nutrition')}/>
       </>}
-      {mode==='nutrition'&&<><ViewHeading eyebrow="NUTRITION" title={<>Food for <em>your day.</em></>} subtitle="Your calories, your macros, your way.">{quickButtons}</ViewHeading><div className="view-toolbar"><div className="segmented"><button className={foodTab==='diary'?'selected':''} onClick={()=>setFoodTab('diary')}>Diary</button><button className={foodTab==='saved'?'selected':''} onClick={()=>setFoodTab('saved')}>Food database</button></div><div className="segmented" aria-label="Nutrition display"><button aria-pressed={profile.trackingMode!=='calories'} className={profile.trackingMode!=='calories'?'selected':''} onClick={()=>onUpdateProfile({trackingMode:'macros'})}>Calories + macros</button><button aria-pressed={profile.trackingMode==='calories'} className={profile.trackingMode==='calories'?'selected':''} onClick={()=>onUpdateProfile({trackingMode:'calories'})}>Calories only</button></div></div>{foodTab==='saved'?<FoodDatabase library={foodLibrary} days={days} onDelete={onDeleteLibraryFood} onEdit={onEditLibraryFood} onAdd={onAddToLibrary} onLog={m=>{onOpenAddFood(null,m);}} dateLabel={fmtFull(day.date)}/>:<div className="detail-grid"><div><FoodDiary day={day} onOpenAddFood={onOpenAddFood} onDeleteMeal={onDeleteMeal} onEditMeal={setEditingMeal}/></div><div className="detail-aside"><NutritionSummary day={day} goals={goals} profile={profile}/>{profile.trackingMode!=='calories'&&<section className="card fiber-panel"><div className="section-heading"><h2>Fiber</h2><span>{Math.round(totals(meals).fiber)} / {goals.fiber} g</span></div><Bar value={totals(meals).fiber} max={goals.fiber} color="var(--fiber)"/></section>}</div></div>}</>}
-      {mode==='workouts'&&<><ViewHeading eyebrow="MOVEMENT" title={<>Make <em>your move.</em></>} subtitle="Every session is a step forward."><button className="btn btn-primary" onClick={()=>setModal({type:'workout'})}><IcoPlus size={15}/> Log workout</button></ViewHeading><div className="stat-strip"><div><span>Selected day</span><strong>{workouts.reduce((s,w)=>s+(Number(w.duration)||0),0)} <small>min</small></strong></div><div><span>Last 7 days</span><strong>{weeklyWorkouts.length} <small>{weeklyWorkouts.length===1?'session':'sessions'}</small></strong></div><div><span>Weekly target</span><strong>{goals.workouts} <small>sessions</small></strong></div></div><div className="detail-grid"><section className="card session-list"><div className="section-heading"><h2>Your sessions</h2><span className="tag tag-orange">{workouts.length} logged</span></div>{workouts.length?workouts.map(w=><article className="session-card" key={w.id}><div className="session-header"><span className="metric-icon orange"><IcoDumbbell size={24}/></span><div><h3>{w.name}</h3><p className="helper">{w.duration||0} min{w.caloriesBurned>0?` · ${w.caloriesBurned} kcal burned`:''}</p></div><button className="icon-btn" aria-label={`Edit ${w.name}`} onClick={()=>setModal({type:'workout',record:w})}><IcoEdit size={15}/></button><button className="icon-btn icon-btn-del" aria-label={`Remove ${w.name}`} onClick={()=>onDeleteWorkout(w.id)}><IcoX/></button></div>{w.exercises?.length>0&&<div className="exercise-list">{w.exercises.map((x,i)=><div key={i}><span>{x.name}</span><strong>{x.sets} × {x.reps}{x.weight>0?` · ${x.weight} ${x.unit||'lb'}`:''}</strong></div>)}</div>}{w.notes&&<p className="session-notes">{w.notes}</p>}</article>):<EmptyState icon={<IcoDumbbell size={32}/>} title="Your next session starts here" description="Track an activity, duration, and optional exercises." action="Add a workout" onClick={()=>setModal({type:'workout'})}/>}</section><section className="card week-panel"><div className="section-heading"><h2>Time in motion</h2><span className="helper">Minutes</span></div><WeekChart days={days} sleepLogs={sleepLogs} date={day.date} metric="workouts" onNavigate={d=>onNavigate('workouts',d)}/></section></div></>}
-      {mode==='sleep'&&<><ViewHeading eyebrow="RECOVERY" title={<>Rest. Reset. <em>Repeat.</em></>} subtitle="Track nights, naps, and how you feel."><button className="btn btn-primary" onClick={()=>setModal({type:'sleep'})}><IcoPlus size={15}/> Log sleep</button></ViewHeading><div className="stat-strip sleep-stats"><div><span>Selected day</span><strong>{sleep.length?hours.toFixed(1):'—'} <small>hours</small></strong></div><div><span>7-day average · logged days</span><strong>{weeklySleep.length?(weeklySleep.reduce((s,d)=>s+FTHealth.sleepHours(sleepLogs,d),0)/weeklySleep.length).toFixed(1):'—'} <small>hours</small></strong></div><div><span>Nightly goal</span><strong>{goals.sleep} <small>hours</small></strong></div></div><div className="detail-grid"><section className="card session-list"><div className="section-heading"><h2>Your sleep</h2><span className="tag tag-violet">Wake-up day</span></div>{sleep.length?sleep.map(s=><article className="session-card" key={s.id}><div className="session-header"><span className="metric-icon violet"><IcoMoon size={24}/></span><div><h3>{durationLabel(Number(s.hours))}</h3><p className="helper">{fmt12(s.bedTime)} – {fmt12(s.wakeTime)}</p></div><button className="icon-btn" aria-label="Edit sleep log" onClick={()=>setModal({type:'sleep',record:s})}><IcoEdit size={15}/></button><button className="icon-btn icon-btn-del" aria-label="Remove sleep log" onClick={()=>onDeleteSleep(s.id)}><IcoX/></button></div><div className="sleep-meta"><span>{fmtShort(s.bedDate)} → {fmtShort(s.wakeDate||s.bedDate)}</span>{s.quality&&<span className="tag tag-violet">{s.quality}</span>}</div>{s.notes&&<p className="session-notes">{s.notes}</p>}</article>):<EmptyState icon={<IcoMoon size={32}/>} title="How was your sleep?" description="Log your bedtime and wake time to see your rhythm." action="Add sleep" onClick={()=>setModal({type:'sleep'})}/>}</section><section className="card week-panel"><div className="section-heading"><h2>Your sleep rhythm</h2><span className="helper">Hours</span></div><WeekChart days={days} sleepLogs={sleepLogs} date={day.date} metric="sleep" onNavigate={d=>onNavigate('sleep',d)}/></section></div></>}
-      {mode==='hydration'&&<><ViewHeading eyebrow="HYDRATION" title={<>Find <em>your flow.</em></>} subtitle="Small sips add up."><button className="btn btn-primary" onClick={()=>setModal({type:'water'})}><IcoPlus size={15}/> Add water</button></ViewHeading><div className="detail-grid hydration-grid">{waterPanel}<section className="card week-panel"><div className="section-heading"><h2>A steady habit</h2><span className="helper">Ounces · last 7 days</span></div><WeekChart days={days} sleepLogs={sleepLogs} date={day.date} metric="water" onNavigate={d=>onNavigate('hydration',d)}/><div className="water-week-stats"><div><strong>{weeklyWater.length?Math.round(weeklyWater.reduce((s,d)=>s+(days[d].waterOz||0),0)/weeklyWater.length):'—'} oz</strong><span>Average · logged days</span></div><div><strong>{week.filter(d=>(days[d]?.waterOz||0)>=goals.water).length} / 7</strong><span>Days reaching your goal</span></div></div></section></div></>}
+      {mode==='nutrition'&&<><ViewHeading title="Food" subtitle={fmtFull(day.date)}>{quickButtons}</ViewHeading><div className="detail-grid"><FoodDiary day={day} onOpenAddFood={onOpenAddFood} onDeleteMeal={onDeleteMeal} onEditMeal={setEditingMeal}/><div className="detail-aside"><NutritionSummary day={day} goals={goals} profile={profile}/>{profile.trackingMode!=='calories'&&<section className="card fiber-panel"><div className="section-heading"><h2>Fiber</h2><span>{Math.round(totals(meals).fiber)} / {goals.fiber} g</span></div><Bar value={totals(meals).fiber} max={goals.fiber} color="var(--fiber)"/></section>}</div></div><p className="helper food-hint">Saved foods live in <button className="text-action" onClick={()=>onNavigate('profile')}>Settings</button></p></>}
+      {mode==='activity'&&<><ViewHeading title="Activity" subtitle={fmtFull(day.date)}/><div className="activity-cols">{waterPanel}
+        <section className="card act-card session-list sleep-list"><div className="section-heading"><h2 className="tone-sleep"><IcoMoon size={18}/> Sleep</h2><button className="btn btn-ghost btn-sm" onClick={()=>setModal({type:'sleep'})}>{sleep.length?'Add a nap':'Log sleep'}</button></div>
+          {sleep.length?<><div className="big-stat">{durationLabel(hours)}<small> · goal {goals.sleep}h</small></div>{sleep.map(s=><article className="session-card" key={s.id}><div className="session-header"><div><h3>{durationLabel(Number(s.hours))}</h3><p className="helper">{fmt12(s.bedTime)} to {fmt12(s.wakeTime)}</p></div><button className="icon-btn" aria-label="Edit sleep log" onClick={()=>setModal({type:'sleep',record:s})}><IcoEdit size={16}/></button><button className="icon-btn icon-btn-del" aria-label="Remove sleep log" onClick={()=>onDeleteSleep(s.id)}><IcoX size={14}/></button></div>{(s.quality||s.notes)&&<Collapsible label="Details"><div className="session-notes">{s.quality&&<p>Quality: {s.quality}</p>}{s.notes&&<p>{s.notes}</p>}</div></Collapsible>}</article>)}</>:<p className="helper empty-line">No sleep logged for this day.</p>}</section>
+        <section className="card act-card session-list workout-list"><div className="section-heading"><h2 className="tone-move"><IcoPulse size={18}/> Workouts</h2><button className="btn btn-ghost btn-sm" onClick={()=>setModal({type:'workout'})}>Log workout</button></div>
+          {workouts.length?<><div className="big-stat">{minutes} min</div>{workouts.map(w=><article className="session-card" key={w.id}><div className="session-header"><div><h3>{w.name}</h3><p className="helper">{w.duration||0} min{w.caloriesBurned>0?` · ${w.caloriesBurned} kcal burned`:''}</p></div><button className="icon-btn" aria-label={`Edit ${w.name}`} onClick={()=>setModal({type:'workout',record:w})}><IcoEdit size={16}/></button><button className="icon-btn icon-btn-del" aria-label={`Remove ${w.name}`} onClick={()=>onDeleteWorkout(w.id)}><IcoX size={14}/></button></div>{(w.exercises?.length>0||w.notes)&&<Collapsible label={w.exercises?.length?`${w.exercises.length} ${w.exercises.length===1?'exercise':'exercises'}`:'Notes'}>{w.exercises?.length>0&&<div className="exercise-list">{w.exercises.map((x,i)=><div key={i}><span>{x.name}</span><strong>{x.sets} × {x.reps}{x.weight>0?` · ${x.weight} ${x.unit||'lb'}`:''}</strong></div>)}</div>}{w.notes&&<p className="session-notes">{w.notes}</p>}</Collapsible>}</article>)}</>:<p className="helper empty-line">No workouts logged for this day.</p>}</section>
+      </div></>}
       {modal?.type==='water'&&<WaterModal onSave={v=>{onAddWater(v);setModal(null);}} onClose={()=>setModal(null)}/>}
       {modal?.type==='adjust-water'&&<WaterModal adjust current={water} onSave={v=>{onSetWater(v);setModal(null);}} onClose={()=>setModal(null)}/>}
       {modal?.type==='workout'&&<WorkoutModal date={day.date} initialWorkout={modal.record} onSave={w=>{modal.record?onEditWorkout(w):onAddWorkout(w);setModal(null);}} onClose={()=>setModal(null)}/>}
@@ -1008,12 +630,12 @@
   function HistoryView({days,goals,sleepLogs,onNavigate}) {
     const [metric,setMetric]=useState('calories'),[range,setRange]=useState(7),[search,setSearch]=useState('');
     const dates=[...new Set([...Object.keys(days),...FTHealth.activeSleep(sleepLogs).map(s=>s.wakeDate||s.bedDate)])].filter(Boolean).filter(d=>d.includes(search)).sort().reverse();
-    return <div className="content"><ViewHeading eyebrow="TRENDS" title={<>The bigger <em>picture.</em></>} subtitle="Your progress, one day at a time."/><section className="card trends-panel"><div className="view-toolbar"><div className="segmented">{[['calories','Calories'],['workouts','Workouts'],['sleep','Sleep'],['water','Hydration']].map(([key,label])=><button key={key} className={metric===key?'selected':''} onClick={()=>setMetric(key)}>{label}</button>)}</div><div className="segmented">{[7,30].map(n=><button key={n} className={range===n?'selected':''} onClick={()=>setRange(n)}>{n} days</button>)}</div></div><WeekChart days={days} sleepLogs={sleepLogs} date={todayStr()} metric={metric} count={range} onNavigate={onNavigate}/></section><div className="section-heading history-heading"><h2>All your days</h2><label className="history-filter"><span className="helper">Find a date</span><input className="input" aria-label="Find a date" type="date" value={search} onChange={e=>setSearch(e.target.value)}/>{search&&<button className="text-action" onClick={()=>setSearch('')}>Clear</button>}</label></div><div className="history-list">{dates.length?dates.map(date=>{const day=days[date]||{},mac=totals(day.meals||[]),sleep=FTHealth.sleepOn(sleepLogs,date);return <button className="hist-card" key={date} onClick={()=>onNavigate(date)}><div className="hist-date">{fmtShort(date)}<small>{date.slice(0,4)}</small></div><div className="history-values"><span><strong>{day.meals?.length?Math.round(mac.calories):'—'}</strong> kcal</span><span><strong>{day.waterOz??'—'}</strong> oz</span><span><strong>{sleep.length?FTHealth.sleepHours(sleepLogs,date).toFixed(1):'—'}</strong> h sleep</span><span><strong>{day.workouts?.length||0}</strong> workouts</span></div><IcoChev size={16}/></button>;}):<EmptyState icon={<IcoHist/>} title="No logs for this date" description="Your history appears as you log."/>}</div></div>;
+    return <div className="content"><ViewHeading title="Trends"/><section className="card trends-panel"><div className="view-toolbar"><div className="segmented">{[['calories','Calories'],['workouts','Workouts'],['sleep','Sleep'],['water','Water']].map(([key,label])=><button key={key} className={metric===key?'selected':''} onClick={()=>setMetric(key)}>{label}</button>)}</div><div className="segmented">{[7,30].map(n=><button key={n} className={range===n?'selected':''} onClick={()=>setRange(n)}>{n} days</button>)}</div></div><WeekChart days={days} sleepLogs={sleepLogs} date={todayStr()} metric={metric} count={range} onNavigate={onNavigate}/></section><div className="section-heading history-heading"><h2>All your days</h2><label className="history-filter"><span className="helper">Find a date</span><input className="input" aria-label="Find a date" type="date" value={search} onChange={e=>setSearch(e.target.value)}/>{search&&<button className="text-action" onClick={()=>setSearch('')}>Clear</button>}</label></div><div className="history-list">{dates.length?dates.map(date=>{const day=days[date]||{},mac=totals(day.meals||[]),sleep=FTHealth.sleepOn(sleepLogs,date);return <button className="hist-card" key={date} onClick={()=>onNavigate(date)}><div className="hist-date">{fmtShort(date)}<small>{date.slice(0,4)}</small></div><div className="history-values"><span><strong>{day.meals?.length?Math.round(mac.calories):'—'}</strong> kcal</span><span><strong>{day.waterOz??'—'}</strong> oz</span><span><strong>{sleep.length?FTHealth.sleepHours(sleepLogs,date).toFixed(1):'—'}</strong> h sleep</span><span><strong>{day.workouts?.length||0}</strong> workouts</span></div><IcoChev size={16}/></button>;}):<EmptyState icon={<IcoHist/>} title="No logs for this date" description="Your history appears as you log."/>}</div></div>;
   }
-  function ProfileView({profile,goals,days,foodLibrary,weightLogs,sleepLogs,onUpdateProfile,onUpdateGoals,onLogWeight}) {
+  function ProfileView({profile,goals,days,resolvedDays,foodLibrary,weightLogs,sleepLogs,dateLabel,onUpdateProfile,onUpdateGoals,onLogWeight,onDeleteLibraryFood,onEditLibraryFood,onAddToLibrary,onLogFood}) {
     const [modal,setModal]=useState(null);
     const exportData=()=>{const data={format:'FitTrack backup',version:2,exportedAt:new Date().toISOString(),ft_profile:profile,ft_days:days,ft_library:foodLibrary,ft_weight_logs:weightLogs,ft_sleep_logs:sleepLogs};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`FitTrack-backup-${todayStr()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
-    return <div className="content"><ViewHeading eyebrow="YOUR SPACE" title={<>Your kind of <em>routine.</em></>} subtitle="A few preferences. A clearer routine."/><div className="detail-grid"><div className="settings-stack"><section className="card settings-card"><div className="section-heading"><h2>Goals</h2><button className="text-action" onClick={()=>setModal('goals')}>Edit goals</button></div><div className="settings-goals">{[['Calories',goals.calories,'kcal'],['Protein',goals.protein,'g'],['Carbs',goals.carbs,'g'],['Fat',goals.fat,'g'],['Hydration',goals.water,'oz'],['Sleep',goals.sleep,'h'],['Workouts',goals.workouts,'/ week']].map(([label,value,unit])=><div key={label}><span>{label}</span><strong>{value} <small>{unit}</small></strong></div>)}</div></section><section className="card settings-card"><h2>Tracking preferences</h2><label className="preference"><div><strong>Calorie-only view</strong><span>Hide macro totals. All existing nutrition stays saved.</span></div><input type="checkbox" checked={profile.trackingMode==='calories'} onChange={e=>onUpdateProfile({trackingMode:e.target.checked?'calories':'macros'})}/></label><label className="preference"><div><strong>Include workout calories</strong><span>Add logged calories burned to your daily allowance.</span></div><input type="checkbox" checked={profile.includeExerciseCalories!==false} onChange={e=>onUpdateProfile({includeExerciseCalories:e.target.checked})}/></label></section><section className="card settings-card"><div className="section-heading"><h2>Your data</h2><button className="btn btn-ghost btn-sm" onClick={exportData}>Export backup</button></div><p className="helper">Download your profile and every saved log as JSON.</p><p className="helper build-label">FitTrack {VERSION||'development'} · {BUILD||'source'}</p></section></div><div className="settings-stack"><section className="card settings-card"><div className="section-heading"><h2>{profile.name||'Your profile'}</h2><button className="text-action" onClick={()=>setModal('profile')}>Edit profile</button></div><div className="weight-overview"><IcoScale size={30}/><strong>{profile.currentWeight||'—'} <small>lb</small></strong><button className="btn btn-ghost btn-sm" onClick={onLogWeight}>Log weight</button></div>{profile.targetWeight&&<p className="helper">Target · {profile.targetWeight} lb</p>}</section><WeightChart logs={weightLogs||[]} targetWeight={profile.targetWeight}/>{weightLogs.length>0&&<section className="card settings-card"><h2>Recent weigh-ins</h2>{[...weightLogs].sort((a,b)=>(b.date+(b.time||'')).localeCompare(a.date+(a.time||''))).slice(0,10).map(w=><div className="weight-history" key={w.id}><span>{fmtShort(w.date)}</span><strong>{w.weight} lb</strong></div>)}</section>}</div></div>{modal==='goals'&&<EditGoalsModal goals={goals} onSave={g=>{onUpdateGoals(g);setModal(null);}} onClose={()=>setModal(null)}/>}{modal==='profile'&&<EditProfileModal profile={profile} onSave={p=>{onUpdateProfile(p);setModal(null);}} onClose={()=>setModal(null)}/>}</div>;
+    return <div className="content"><ViewHeading title="Settings"/><div className="detail-grid"><div className="settings-stack"><section className="card settings-card"><div className="section-heading"><h2>Goals</h2><button className="text-action" onClick={()=>setModal('goals')}>Edit goals</button></div><div className="settings-goals">{[['Calories',goals.calories,'kcal'],['Protein',goals.protein,'g'],['Carbs',goals.carbs,'g'],['Fat',goals.fat,'g'],['Hydration',goals.water,'oz'],['Sleep',goals.sleep,'h'],['Workouts',goals.workouts,'/ week']].map(([label,value,unit])=><div key={label}><span>{label}</span><strong>{value} <small>{unit}</small></strong></div>)}</div></section><section className="card settings-card"><div className="section-heading"><h2>Appearance</h2><div className="segmented" aria-label="Theme">{[['light','Light'],['dark','Dark']].map(([key,label])=><button key={key} aria-pressed={(profile.theme||'light')===key} className={(profile.theme||'light')===key?'selected':''} onClick={()=>onUpdateProfile({theme:key})}>{label}</button>)}</div></div></section><section className="card settings-card"><h2>Tracking preferences</h2><label className="preference"><div><strong>Calorie-only view</strong><span>Hide macro totals. All existing nutrition stays saved.</span></div><input type="checkbox" checked={profile.trackingMode==='calories'} onChange={e=>onUpdateProfile({trackingMode:e.target.checked?'calories':'macros'})}/></label><label className="preference"><div><strong>Include workout calories</strong><span>Add logged calories burned to your daily allowance.</span></div><input type="checkbox" checked={profile.includeExerciseCalories!==false} onChange={e=>onUpdateProfile({includeExerciseCalories:e.target.checked})}/></label></section><section className="card settings-card"><div className="section-heading"><h2>Your data</h2><button className="btn btn-ghost btn-sm" onClick={exportData}>Export backup</button></div><p className="helper">Download your profile and every saved log as JSON.</p><p className="helper build-label">FitTrack {VERSION||'development'} · {BUILD||'source'}</p></section></div><div className="settings-stack"><section className="card settings-card"><div className="section-heading"><h2>{profile.name||'Your profile'}</h2><button className="text-action" onClick={()=>setModal('profile')}>Edit profile</button></div><div className="weight-overview"><IcoScale size={30}/><strong>{profile.currentWeight||'—'} <small>lb</small></strong><button className="btn btn-ghost btn-sm" onClick={onLogWeight}>Log weight</button></div>{profile.targetWeight&&<p className="helper">Target · {profile.targetWeight} lb</p>}</section><WeightChart logs={weightLogs||[]} targetWeight={profile.targetWeight}/>{weightLogs.length>0&&<section className="card settings-card"><h2>Recent weigh-ins</h2>{[...weightLogs].sort((a,b)=>(b.date+(b.time||'')).localeCompare(a.date+(a.time||''))).slice(0,10).map(w=><div className="weight-history" key={w.id}><span>{fmtShort(w.date)}</span><strong>{w.weight} lb</strong></div>)}</section>}</div></div><section className="saved-foods"><FoodDatabase library={foodLibrary} days={resolvedDays} onDelete={onDeleteLibraryFood} onEdit={onEditLibraryFood} onAdd={onAddToLibrary} onLog={onLogFood} dateLabel={dateLabel}/></section>{modal==='goals'&&<EditGoalsModal goals={goals} onSave={g=>{onUpdateGoals(g);setModal(null);}} onClose={()=>setModal(null)}/>}{modal==='profile'&&<EditProfileModal profile={profile} onSave={p=>{onUpdateProfile(p);setModal(null);}} onClose={()=>setModal(null)}/>}</div>;
   }
 
 
@@ -1039,7 +661,7 @@
   function SyncPill({ onClick }) {
     const s = useSyncState();
     return (
-      <button className="sync-pill" onClick={onClick} title={s.detail || SYNC_LABEL[s.status]}>
+      <button className="sync-pill" onClick={onClick} aria-label={`Account and sync: ${SYNC_LABEL[s.status]}`} title={s.detail || SYNC_LABEL[s.status]}>
         <span className={`sync-dot ${s.status === 'signed-out' ? 'offline' : s.status}`}/>
         <span className="sync-text">{s.status === 'synced' && s.email ? 'Synced' : SYNC_LABEL[s.status]}</span>
       </button>
@@ -1057,6 +679,7 @@
   }
 
   function AccountModal({ onClose }) {
+    const dialogRef = useDialogFocus(onClose);
     const s = useSyncState();
     const [email,  setEmail]  = useState('');
     const [pw,     setPw]     = useState('');
@@ -1078,11 +701,11 @@
 
     return (
       <div {...overlayProps(onClose)}>
-        <div className="modal" style={{maxWidth:420}}>
+        <div ref={dialogRef} className="modal" role="dialog" aria-modal="true" aria-label="Account and sync">
           <div className="modal-title">Account &amp; Sync</div>
 
           {!s.configured && (
-            <div className="field-lbl" style={{textTransform:'none',letterSpacing:0,fontSize:12,lineHeight:1.6,color:'var(--muted)',fontWeight:600}}>
+            <div className="field-lbl" style={{fontSize:14,lineHeight:1.6}}>
               Cloud sync isn’t configured yet, so FitTrack is saving to this device only.
               Add your Supabase URL and anon key to <code>config.js</code> to sync across
               your phone and desktop. Everything else works exactly as it does now.
@@ -1091,17 +714,17 @@
 
           {s.configured && !s.signedIn && (
             <>
-              <div className="field">
-                <div className="field-lbl">Email</div>
+              <label className="field">
+                <span className="field-lbl">Email</span>
                 <input className="input" type="email" autoComplete="username" value={email}
                   onChange={e => setEmail(e.target.value)} placeholder="you@example.com" autoFocus/>
-              </div>
-              <div className="field">
-                <div className="field-lbl">Password</div>
+              </label>
+              <label className="field">
+                <span className="field-lbl">Password</span>
                 <input className="input" type="password" autoComplete="current-password" value={pw}
                   onChange={e => setPw(e.target.value)} placeholder="••••••••"
                   onKeyDown={e => e.key === 'Enter' && email && pw && run(() => FTSync[mode === 'signin' ? 'signIn' : 'signUp'](email, pw))}/>
-              </div>
+              </label>
               <div className="modal-actions">
                 <button className="btn btn-ghost" onClick={() => setMode(m => m === 'signin' ? 'signup' : 'signin')}>
                   {mode === 'signin' ? 'Create account' : 'Have an account'}
@@ -1155,8 +778,8 @@
             </button>
           </div>
 
-          {err  && <div style={{marginTop:14,color:'var(--red)',fontSize:12,fontWeight:700}}>{err}</div>}
-          {note && <div style={{marginTop:14,color:'var(--green)',fontSize:12,fontWeight:700}}>{note}</div>}
+          {err  && <div style={{marginTop:14,color:'var(--red)',fontSize:14,fontWeight:600}} role="alert">{err}</div>}
+          {note && <div style={{marginTop:14,color:'var(--green)',fontSize:14,fontWeight:600}} role="status">{note}</div>}
 
           {(!s.configured || (s.configured && !s.signedIn)) && (
             <div className="modal-actions">
@@ -1190,6 +813,8 @@
     }, [today]);
     const [tab,        setTab]        = useState('dashboard');
     const [showQuick,setShowQuick]=useState(false);
+    const [showAdd,setShowAdd]=useState(false);
+    const [launch,setLaunch]=useState(null);
     const [undoAction,setUndoAction]=useState(null);
     const [showWL,     setWL]         = useState(false);
     const [showAddFood,setShowAddFood]= useState(false);
@@ -1222,6 +847,7 @@
     useEffect(() => { save('ft_weight_logs', weightLogs); }, [weightLogs]);
     useEffect(() => { save('ft_sleep_logs',  sleepLogs);  }, [sleepLogs]);
     useEffect(() => { const el=document.getElementById('loading'); if(el) el.style.display='none'; }, []);
+    useEffect(() => { applyTheme(profile?.theme); }, [profile?.theme]);
 
     useEffect(() => {
       setWeightLogs(prev => {
@@ -1309,31 +935,36 @@
       );
     }
 
-    const navItems=[['dashboard',<IcoDash/>,'Today'],['nutrition',<IcoFood/>,'Nutrition'],['workouts',<IcoDumbbell/>,'Workouts'],['sleep',<IcoMoon size={20}/>,'Sleep'],['hydration',<IcoWater size={18}/>,'Hydration'],['history',<IcoHist/>,'Trends']];
-    const navigate=(next,nextDate)=>{setTab(next);if(nextDate)setDate(nextDate);document.querySelector('.scroll-area')?.scrollTo(0,0);};
+    const navItems=[['dashboard',<IcoDash/>,'Today'],['nutrition',<IcoFood/>,'Food'],['activity',<IcoPulse/>,'Activity'],['history',<IcoBars/>,'Trends']];
+    const TAB_ALIAS={workouts:'activity',sleep:'activity',hydration:'activity'};
+    const navigate=(next,nextDate)=>{setTab(TAB_ALIAS[next]||next);if(nextDate)setDate(nextDate);document.querySelector('.scroll-area')?.scrollTo(0,0);};
     const openFood=(type,meal)=>{if(meal){addMeal(meal);setNotice('Food added to '+fmtShort(date)+'.');return;}setMealType(type||null);setShowAddFood(true);};
+    const launchLog=type=>{setShowAdd(false);if(!['dashboard','nutrition','activity'].includes(tab))setTab('activity');setLaunch({type});};
+    const navButton=([id,icon,label])=><button key={id} title={label} aria-label={label} aria-current={tab===id?'page':undefined} className={`nav-item ${tab===id?'active':''}`} onClick={()=>navigate(id)}><span className="nav-ico">{icon}</span><span className="nav-label">{label}</span></button>;
     return <><EnvBanner/><div className="app">
-      <aside className="sidebar"><div className="brand"><div className="brand-mark"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 13h4l3-8 4 15 3-7h4"/></svg></div><span className="brand-text">fittrack</span></div><div className="nav-cap">YOUR ROUTINE</div><nav className="nav" aria-label="Main navigation">{navItems.map(([id,icon,label])=><button key={id} title={label} aria-label={label} aria-current={tab===id?'page':undefined} className={`nav-item ${tab===id?'active':''}`} onClick={()=>navigate(id)}><span className="nav-ico">{icon}</span><span className="nav-label">{label}</span>{tab===id&&<span className="nav-dot"/>}</button>)}</nav><div className="sidebar-foot"><div className="sidebar-motto">A little<br/><em>every day.</em><span className="motto-flower" aria-hidden="true">✳</span></div><button className={`nav-item settings-nav ${tab==='profile'?'active':''}`} onClick={()=>navigate('profile')}><span className="nav-ico"><IcoSettings/></span><span className="nav-label">Settings</span></button><div className="side-profile"><span className="avatar">{(profile.name||'F')[0].toUpperCase()}</span><div className="ws-block"><strong>{profile.name||'Your space'}</strong><span>Personal workspace</span></div></div></div></aside>
-      <main className="main"><header className="topbar"><div className="topbar-left"><span className="topbar-context"><span className="topbar-greeting">{profile.name?`Hello, ${profile.name.split(' ')[0]}`:'Your daily space'}</span><span className="topbar-section">{navItems.find(n=>n[0]===tab)?.[2]||'Settings'}</span></span>{!['history','profile'].includes(tab)&&<div className="datenav"><button className="date-btn" aria-label="Previous day" onClick={()=>setDate(d=>addDays(d,-1))}><IcoChev dir="left" size={15}/></button><label className="date-picker"><span>{isToday?'Today':fmtShort(date)}</span><input aria-label="Selected date" type="date" value={date} onChange={e=>{if(e.target.value)setDate(e.target.value);}}/></label><button className="date-btn" aria-label="Next day" onClick={()=>setDate(d=>addDays(d,1))}><IcoChev size={15}/></button>{!isToday&&<button className="today-pill" onClick={()=>setDate(today)}>Jump to Today</button>}</div>}</div><div className="topbar-right"><SyncPill onClick={()=>setShowAccount(true)}/><button className="header-settings icon-btn" aria-label="Settings" onClick={()=>navigate('profile')}><IcoSettings/></button><button className="avatar top-avatar" title="Your settings" aria-label="Your settings" onClick={()=>navigate('profile')}>{(profile.name||'F')[0].toUpperCase()}</button></div></header>
+      <aside className="sidebar"><div className="brand"><div className="brand-mark"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 13h4l3-8 4 15 3-7h4"/></svg></div><span className="brand-text">FitTrack</span></div><nav className="nav" aria-label="Main navigation">{navItems.slice(0,2).map(navButton)}<button className="nav-add" aria-label="Add a log" onClick={()=>setShowAdd(true)}><IcoPlus size={20}/><span className="nav-add-label">Add</span></button>{navItems.slice(2).map(navButton)}</nav><div className="sidebar-foot"><button title="Settings" aria-label="Settings" className={`nav-item settings-nav ${tab==='profile'?'active':''}`} aria-current={tab==='profile'?'page':undefined} onClick={()=>navigate('profile')}><span className="nav-ico"><IcoSettings/></span><span className="nav-label">Settings</span></button></div></aside>
+      <main className="main"><header className="topbar"><div className="topbar-left">{!['history','profile'].includes(tab)&&<div className="datenav"><button className="date-btn" aria-label="Previous day" onClick={()=>setDate(d=>addDays(d,-1))}><IcoChev dir="left" size={18}/></button><label className="date-picker"><span>{isToday?'Today':fmtShort(date)}</span><input aria-label="Selected date" type="date" value={date} onChange={e=>{if(e.target.value)setDate(e.target.value);}}/></label><button className="date-btn" aria-label="Next day" onClick={()=>setDate(d=>addDays(d,1))}><IcoChev size={18}/></button>{!isToday&&<button className="today-pill" aria-label="Jump to Today" onClick={()=>setDate(today)}>Today</button>}</div>}</div><div className="topbar-right"><SyncPill onClick={()=>setShowAccount(true)}/><button className="header-settings icon-btn" aria-label="Settings" onClick={()=>navigate('profile')}><IcoSettings/></button></div></header>
       <div className="scroll-area" tabIndex="-1">
         {updateReady&&<div className="app-notice" role="status">An update is ready.<button onClick={()=>window.location.reload()}>Reload app</button></div>}
         {notice&&<div className="app-notice" role="status"><span>{notice}</span><button onClick={()=>setNotice('')} aria-label="Dismiss notification"><IcoX/></button></div>}
         {undoMeal&&<div className="app-notice" role="status"><span>Food removed.</span><button onClick={()=>{if(undoMeal.meal)updateDay(undoMeal.date,d=>({...d,meals:[...(d.meals||[]),{...undoMeal.meal,id:FTFood.id(),updatedAt:Date.now()}]}));setUndoMeal(null);}}>Undo</button><button onClick={()=>setUndoMeal(null)} aria-label="Dismiss undo"><IcoX/></button></div>}
         {undoAction&&<div className="app-notice" role="status"><span>{undoAction.type==='water'?'Water updated.':undoAction.type==='sleep'?'Sleep removed.':'Workout removed.'}</span><button onClick={undoChange}>Undo</button><button onClick={()=>setUndoAction(null)} aria-label="Dismiss change"><IcoX/></button></div>}
-        {['dashboard','nutrition','workouts','sleep','hydration'].includes(tab)&&<DashboardView key={tab+date} mode={tab} day={currentDay} days={days} goals={goals} profile={profile} foodLibrary={foodLib} sleepLogs={sleepLogs}
+        {['dashboard','nutrition','activity'].includes(tab)&&<DashboardView key={tab+date} mode={tab} day={currentDay} days={days} goals={goals} profile={profile} foodLibrary={foodLib} sleepLogs={sleepLogs} launch={launch} onLaunched={()=>setLaunch(null)}
           onDeleteMeal={deleteMeal} onEditMeal={editMeal} onAddWater={addWater} onSetWater={setWater} onAddToLibrary={addToLib} onAddWorkout={addWorkout} onEditWorkout={editWorkout} onDeleteWorkout={deleteWorkout} onLogSleep={logSleep} onDeleteSleep={deleteSleep} onOpenAddFood={openFood}
-          onQuickCalories={type=>{setMealType(type||null);setShowQuick(true);}} onNavigate={navigate} onUpdateProfile={p=>setProfile(prev=>({...prev,...p}))} onDeleteLibraryFood={deleteFromLib} onEditLibraryFood={updateInLib}/>}
+          onQuickCalories={type=>{setMealType(type||null);setShowQuick(true);}} onNavigate={navigate}/>}
         {tab==='history'&&<HistoryView days={days} goals={goals} sleepLogs={sleepLogs} onNavigate={d=>navigate('dashboard',d)}/>}
-        {tab==='profile'&&<ProfileView profile={profile} goals={goals} days={rawDays} foodLibrary={foodLib} weightLogs={weightLogs} sleepLogs={sleepLogs} onUpdateProfile={p=>setProfile(prev=>({...prev,...p}))} onUpdateGoals={g=>setProfile(prev=>({...prev,goals:g}))} onLogWeight={()=>setWL(true)}/>}
+        {tab==='profile'&&<ProfileView profile={profile} goals={goals} days={rawDays} resolvedDays={days} dateLabel={fmtFull(date)} onDeleteLibraryFood={deleteFromLib} onEditLibraryFood={updateInLib} onAddToLibrary={addToLib} onLogFood={m=>openFood(null,m)} foodLibrary={foodLib} weightLogs={weightLogs} sleepLogs={sleepLogs} onUpdateProfile={p=>setProfile(prev=>({...prev,...p}))} onUpdateGoals={g=>setProfile(prev=>({...prev,goals:g}))} onLogWeight={()=>setWL(true)}/>}
       </div></main>
       {showWL&&<LogWeightModal current={currentDay.weight} date={date} onSave={logWeight} onClose={()=>setWL(false)}/>}
       {showQuick&&<QuickCaloriesModal initialType={mealType} dateLabel={fmtFull(date)} onSave={m=>{addMeal(m);setShowQuick(false);}} onClose={()=>setShowQuick(false)}/>}
       {showAddFood&&<AddFoodModal foodLibrary={foodLib} days={days} initialType={mealType} dateLabel={fmtFull(date)} onSave={m=>{addMeal(m);setShowAddFood(false);}} onAddToLibrary={addToLib} onClose={()=>setShowAddFood(false)}/>}
+      {showAdd&&<AddSheet water={currentDay.waterOz||0} goal={goals.water} dateLabel={fmtFull(date)} onFood={()=>{setShowAdd(false);openFood();}} onQuick={()=>{setShowAdd(false);setMealType(null);setShowQuick(true);}} onWater={addWater} onSleep={()=>launchLog('sleep')} onWorkout={()=>launchLog('workout')} onClose={()=>setShowAdd(false)}/>}
       {showAccount&&<AccountModal onClose={()=>setShowAccount(false)}/>}
     </div></>;
   }
 
 
+  applyTheme((load('ft_profile', null)||{}).theme);
   ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
   </script>
 </body>
