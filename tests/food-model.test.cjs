@@ -84,3 +84,21 @@ test('precision comes from current food definition, never previously rounded sna
   const b=F.resolveDays(a,[{...bread,calories:103}]);
   assert.equal(b['2026-09-01'].meals[0].calories,raw['2026-09-01'].meals[0].calories);
 });
+
+test('legacy duplicate names stay editable; new or changed names must still be unique', () => {
+  const a={id:'a',name:'Banana',servingSize:'118g',calories:105,protein:1,carbs:27,fat:0,fiber:3,archived:true};
+  const b={id:'b',name:'Banana',calories:108,protein:1.3,carbs:24.5,fat:0.4,fiber:3.1,archived:true};
+  const lib=[a,b];
+  assert.equal(F.validate({...a,calories:110},lib),'');
+  assert.equal(F.validate({...b,servingQty:1,servingUnit:'serving',calories:110},lib),'');
+  assert.equal(F.validate({...b,name:'Banana, medium',servingQty:118,servingUnit:'g'},lib),'');
+  assert.match(F.validate({...bread,name:'banana'},[...lib,bread]),/already exists/);
+  assert.match(F.validate({id:'new',name:'Banana',servingQty:1,servingUnit:'serving',calories:1,protein:0,carbs:0,fat:0,fiber:0},lib),/already exists/);
+});
+test('an unspecified serving saved as 1 serving keeps past serving logs convertible', () => {
+  const b={id:'b',name:'Banana',calories:108,protein:1.3,carbs:24.5,fat:0.4,fiber:3.1};
+  const meal=F.createMeal(b,2,'serving','Snack');
+  const edited={...b,servingQty:1,servingUnit:'serving',calories:110};
+  assert.equal(F.impact(day(meal),edited).blocked,0);
+  assert.equal(F.resolveDays(day(meal),[edited])['2026-09-01'].meals[0].calories,220);
+});
