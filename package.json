@@ -1,7 +1,7 @@
 {
   "name": "fittrack",
   "productName": "FitTrack",
-  "version": "3.0.2",
+  "version": "3.0.3",
   "description": "Personal daily macro & fitness tracker — desktop, mobile and web, synced through one account",
   "private": true,
   "license": "MIT",

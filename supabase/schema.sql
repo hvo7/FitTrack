@@ -45,3 +45,27 @@ $$;
 -- egress for the large ft_days blob, and nothing used it: the app never
 -- deletes rows and its realtime handler reads only payload.new.
 alter table public.fittrack_state replica identity default;
+
+-- Skip writes that change nothing. jsonb equality ignores key order, so a
+-- client re-uploading the same data (the 3.0.1 sync loop did this about once a
+-- second, and any old build still installed somewhere would keep doing it)
+-- writes nothing and triggers no realtime broadcast, which is what costs
+-- egress. Safe to re-run.
+create or replace function public.fittrack_skip_noop_update()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.value = old.value and new.user_id = old.user_id
+     and new.env = old.env and new.key = old.key then
+    return null;
+  end if;
+  return new;
+end
+$$;
+
+drop trigger if exists fittrack_skip_noop_update on public.fittrack_state;
+create trigger fittrack_skip_noop_update
+  before update on public.fittrack_state
+  for each row execute function public.fittrack_skip_noop_update();
