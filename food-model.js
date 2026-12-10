@@ -55,7 +55,12 @@
   const scale = (food, multiple) => Object.fromEntries(nutrients.map(key => [key, Math.round(Number(food[key] || 0) * multiple * 100) / 100]));
   function validate(food, library = []) {
     if (!nameKey(food.name)) return 'Enter a food name.';
-    if (library.some(f => String(f.id) !== String(food.id) && nameKey(f.name) === nameKey(food.name))) return 'A food with this name already exists. Edit or restore that record, or use a distinct name.';
+    // Only a new or changed name must be unique. Libraries from before this
+    // rule can already hold duplicates (often archived); blocking every edit
+    // to them would make those foods impossible to fix or rename.
+    const existing = library.find(f => String(f.id) === String(food.id));
+    const nameChanged = !existing || nameKey(existing.name) !== nameKey(food.name);
+    if (nameChanged && library.some(f => String(f.id) !== String(food.id) && nameKey(f.name) === nameKey(food.name))) return 'A food with this name already exists. Edit or restore that record, or use a distinct name.';
     if (!basis(food)) return 'Enter a positive serving amount and a supported unit.';
     if (nutrients.some(key => !nonnegative(food[key]))) return 'All nutrition values must be finite numbers of zero or more.';
     const seen = new Set([family(basis(food).unit), 'serving']);

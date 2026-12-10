@@ -455,8 +455,12 @@
   function EditFoodModal({ food, days, library = [], onSave, onClose }) {
     const dialogRef = useDialogFocus(onClose);
     const known = FTFood.basis(food);
-    const [form,setForm] = useState({...food,servingQty:known?.qty || '',servingUnit:known?.unit || 'g',portions:food.portions || []});
+    // A food saved without a label amount has always meant "1 serving"; keep
+    // that instead of a blank gram amount that cannot be saved.
+    const [form,setForm] = useState({...food,servingQty:known?.qty || 1,servingUnit:known?.unit || 'serving',portions:food.portions || []});
     const [error,setError] = useState('');
+    const errorRef = useRef(null);
+    useEffect(() => { if (error) errorRef.current?.scrollIntoView?.({block:'nearest'}); }, [error]);
     const candidate = {...form, servingSize:`${form.servingQty} ${form.servingUnit}`, grams:FTFood.mass[form.servingUnit] ? Number(form.servingQty)*FTFood.mass[form.servingUnit] : null};
     const impact = FTFood.impact(days,candidate);
     const set = (k,v) => setForm(f=>({...f,[k]:v}));
@@ -477,7 +481,7 @@
       <p className="helper">{form.servingQty || '…'} {form.servingUnit} equals each portion below. For example: 30 g = 2 slices. Grams, ounces and pounds convert automatically; volume uses US measures.</p>
       {form.portions.map((p,i)=><div className="portion-row" key={i}><input className="input" aria-label={`Equivalent ${i+1} amount`} type="number" min="0.000001" step="any" value={p.qty} onChange={e=>set('portions',form.portions.map((v,j)=>i===j?{...v,qty:e.target.value}:v))}/><select className="input" aria-label={`Equivalent ${i+1} unit`} value={p.unit} onChange={e=>set('portions',form.portions.map((v,j)=>i===j?{...v,unit:e.target.value}:v))}>{FTFood.units.filter(u=>u!=='serving').map(u=><option key={u}>{u}</option>)}</select><button className="btn btn-ghost btn-sm" aria-label={`Remove equivalent ${i+1}`} onClick={()=>set('portions',form.portions.filter((_,j)=>i!==j))}>Remove</button></div>)}
       <div className="food-impact"><strong>{impact.entries ? `${impact.entries} linked log${impact.entries===1?'':'s'} across ${impact.days} day${impact.days===1?'':'s'}` : 'No linked logs yet'}</strong><p className="helper">Saving updates nutrition and names everywhere this food is linked. Recorded quantities and dates stay the same.</p>{impact.blocked>0&&<p className="form-error">{impact.blocked} log(s) need a conversion that this definition no longer provides.</p>}</div>
-      {error&&<p className="form-error" role="alert">{error}</p>}
+      {error&&<p ref={errorRef} className="form-error" role="alert">{error}</p>}
       <div className="modal-actions"><button className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" onClick={saveFood}>Save food</button></div>
     </div></div>;
   }
