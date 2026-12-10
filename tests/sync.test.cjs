@@ -236,3 +236,32 @@ test('two devices converge without ping-pong',async()=>{
   const n=server.log.upserts.length;await advance(clock,[a,b],120000);
   assert.equal(server.log.upserts.length,n);
 });
+
+test('a realtime reconnect settles instead of rejoining every few seconds',async()=>{
+  const clock={t:Date.parse('2026-12-10T12:00:00Z')};
+  const server=fakeServer();let joins=0;const live=[];
+  const base=server.client();
+  const client={...base,
+    channel:()=>{joins++;const ch={cb:null,on:(_e,_f,fn)=>{server.subs.push(fn);return ch;},subscribe:cb=>{ch.cb=cb;live.push(ch);cb('SUBSCRIBED');return ch;}};return ch;},
+    // Like supabase-js: removing a channel reports CLOSED to its subscriber.
+    removeChannel:ch=>{ch.cb&&ch.cb('CLOSED');}};
+  const a=clockedHarness(clock);a.h.connect(client);
+  await a.h.pullAll();a.h.setup();
+  live.at(-1).cb('CHANNEL_ERROR'); // one dropped socket
+  await advance(clock,[a],10*60*1000);
+  assert.ok(joins<=3,'joins: '+joins);
+});
+
+test('past the daily data ceiling the device stops downloading until tomorrow',async()=>{
+  const clock={t:Date.parse('2026-12-10T12:00:00Z')};
+  const server=fakeServer();
+  server.rows.set('ft_profile',{key:'ft_profile',env:'live',value:{big:'x'.repeat(1024*1024)},updated_at:new Date(clock.t).toISOString()});
+  const a=clockedHarness(clock);a.h.connect(server.client());
+  for(let i=0;i<40;i++){await a.h.pullAll();}
+  const pulls=server.log.selects.length;
+  assert.ok(pulls<=26&&pulls>=24,'pulls: '+pulls);
+  assert.equal(a.h.status(),'error');
+  await a.h.pullAll();assert.equal(server.log.selects.length,pulls);
+  clock.t+=24*3600*1000;
+  await a.h.pullAll();assert.equal(server.log.selects.length,pulls+1);
+});

@@ -277,6 +277,7 @@
   function pullAll(onlyKeys) {
     if (!client || !session) return Promise.resolve();
     var keys = onlyKeys && onlyKeys.length ? onlyKeys : KEYS;
+    if (overBudget()) { budgetExceeded(); return Promise.resolve(); }
     setStatus('syncing');
 
     var query = client
@@ -288,6 +289,7 @@
 
     return query
       .then(function (res) {
+        countDownload(res.data, 600);
         if (res.error) { pullFailed(res.error.message); return; }
 
         var remoteByKey = Object.create(null);
@@ -450,8 +452,9 @@
   function setupRealtime() {
     if (!client || !session) return;
     teardownRealtime();
+    if (overBudget()) return;
 
-    channel = client
+    var ch = channel = client
       .channel('fittrack_state_' + ENV)
       .on('postgres_changes', {
         event: '*',
@@ -459,8 +462,11 @@
         table: 'fittrack_state',
         filter: 'user_id=eq.' + session.user.id,
       }, function (payload) {
+        if (ch !== channel) return;
         var row = payload.new;
         if (!row || row.env !== ENV || KEYS.indexOf(row.key) === -1) return;
+        countDownload(row.value, 200);
+        if (overBudget()) { budgetExceeded(); return; }
 
         var rowTs = new Date(row.updated_at).getTime();
         if (rowTs > (lastServerTs[row.key] || 0)) lastServerTs[row.key] = rowTs;
@@ -481,12 +487,20 @@
         if (!Object.keys(pending).length) setStatus('synced');
       })
       .subscribe(function (state) {
+        /* removeChannel() reports CLOSED to the channel being removed. Before
+         * this guard, that CLOSED scheduled a fresh setupRealtime, which
+         * removed the new channel, which reported CLOSED again: once any
+         * reconnect happened, the window rejoined realtime (and, in 3.0.2,
+         * polled timestamps) every 5 seconds forever. Only the current
+         * channel may drive reconnects. */
+        if (ch !== channel) return;
         if (state === 'SUBSCRIBED') {
           // Anything written while the socket was down never reached us, so
           // after a reconnect (not the first connect, which follows a pull)
           // look at the cheap timestamps once.
           if (realtimeEverUp) checkForChanges();
           realtimeUp = realtimeEverUp = true;
+          realtimeBackoff = 2500;
         } else {
           realtimeUp = false;
         }
@@ -495,13 +509,60 @@
         // slow, so realtime is what makes another device feel instant.
         if (state === 'CHANNEL_ERROR' || state === 'TIMED_OUT' || state === 'CLOSED') {
           if (realtimeRetry) clearTimeout(realtimeRetry);
-          realtimeRetry = setTimeout(setupRealtime, 5000);
+          // Back off so a server that keeps refusing (e.g. a restricted
+          // project) is not asked again every 5 seconds all day.
+          realtimeBackoff = Math.min(realtimeBackoff * 2, 5 * 60 * 1000);
+          realtimeRetry = setTimeout(setupRealtime, realtimeBackoff);
         }
       });
   }
   var realtimeRetry = null;
+  var realtimeBackoff = 2500;
   var realtimeUp = false;
   var realtimeEverUp = false;
+
+  // ── DAILY DATA CEILING ─────────────────────────────────────────────────────
+  /* A last line of defence against the next runaway loop, whatever causes it.
+   * Every byte this device downloads from Supabase (pulls, timestamp checks,
+   * realtime messages) is tallied per day. Normal use is well under 2 MB a
+   * day; past DAILY_BUDGET_BYTES this device stops reading from Supabase until
+   * tomorrow and says so in the sync status. Edits keep saving locally and
+   * still upload, so nothing is lost; other devices still sync. The free plan
+   * allows about 180 MB a day for the whole account. */
+  var DAILY_BUDGET_BYTES = 25 * 1024 * 1024;
+  var USAGE_KEY = 'ft_sync_usage';
+
+  function dayStamp() {
+    var d = new Date();
+    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  }
+
+  function usageToday() {
+    var u = localLoad(USAGE_KEY, null);
+    return u && u.day === dayStamp() ? u : { day: dayStamp(), bytes: 0, requests: 0 };
+  }
+
+  function countDownload(data, overhead) {
+    var u = usageToday();
+    var size = 0;
+    try { size = data == null ? 0 : JSON.stringify(data).length; } catch (e) {}
+    u.bytes += size + (overhead || 0);
+    u.requests += 1;
+    localSave(USAGE_KEY, u);
+  }
+
+  function overBudget() { return usageToday().bytes >= DAILY_BUDGET_BYTES; }
+
+  var budgetWarned = false;
+  function budgetExceeded() {
+    teardownRealtime();
+    setStatus('error', 'Sync paused for today: unusually high data use');
+    if (!budgetWarned && typeof console !== 'undefined') {
+      budgetWarned = true;
+      console.warn('FitTrack sync: downloaded ' + Math.round(usageToday().bytes / 1048576) +
+        ' MB today; pausing downloads until tomorrow.');
+    }
+  }
 
   // ── STAYING FRESH ──────────────────────────────────────────────────────────
   /* Realtime is the fast path, not the only path.
@@ -525,6 +586,7 @@
 
   function checkForChanges() {
     if (!client || !session) return Promise.resolve();
+    if (overBudget()) { budgetExceeded(); return Promise.resolve(); }
     if (!hydrated) return pullAll();
     if (checking) return checking;
 
@@ -535,6 +597,7 @@
       .eq('env', ENV)
       .then(function (res) {
         // A failed check changes nothing; the next focus or tick tries again.
+        countDownload(res && res.data, 600);
         if (!res || res.error) return;
         var changed = [];
         (res.data || []).forEach(function (r) {
@@ -553,12 +616,16 @@
     var now = Date.now();
     if (!force && now - lastPull < 5000) return; // focus events arrive in bursts
     lastPull = now;
+    if (!channel && hydrated && !overBudget()) setupRealtime();
     checkForChanges();
   }
 
   function teardownRealtime() {
-    if (channel && client) { try { client.removeChannel(channel); } catch (e) {} }
-    channel = null;
+    var old = channel;
+    channel = null; // first, so the CLOSED this triggers is ignored
+    realtimeUp = false;
+    if (realtimeRetry) { clearTimeout(realtimeRetry); realtimeRetry = null; }
+    if (old && client) { try { client.removeChannel(old); } catch (e) {} }
   }
 
   // A pull can finish before React has mounted and registered its handler.
@@ -618,6 +685,7 @@
         detail: statusDetail,
         email: session && session.user ? session.user.email : null,
         signedIn: !!session,
+        downloadedToday: usageToday().bytes,
       };
     },
 
@@ -687,9 +755,24 @@
   // Don't lose the last few seconds of edits when the window closes.
   window.addEventListener('beforeunload', flushAll);
 
+  /* A minimized window has no one reading it, yet realtime would still send
+   * it the whole ft_days row on every save from any device. Drop the socket
+   * after two minutes hidden; coming back reconnects and checks timestamps. */
+  var HIDDEN_DISCONNECT_MS = 2 * 60 * 1000;
+  var hiddenTimer = null;
+
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'hidden') flushAll();
-    else refresh();
+    if (document.visibilityState === 'hidden') {
+      flushAll();
+      if (hiddenTimer) clearTimeout(hiddenTimer);
+      hiddenTimer = setTimeout(function () {
+        hiddenTimer = null;
+        if (document.visibilityState === 'hidden') teardownRealtime();
+      }, HIDDEN_DISCONNECT_MS);
+    } else {
+      if (hiddenTimer) { clearTimeout(hiddenTimer); hiddenTimer = null; }
+      refresh(true);
+    }
   });
 
   /* Focus, not just visibility: a desktop window sitting behind another one is
