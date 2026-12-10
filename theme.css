@@ -289,6 +289,10 @@ textarea.input {resize:vertical}
 .exercise-form .icon-btn {margin-bottom:14px;background:var(--card)}
 .form-hint {margin-top:10px}
 .form-error {margin:10px 0;font-size:14px;color:var(--red)}
+.btn-danger {background:var(--red);color:#fff;border:1px solid var(--red)}
+.btn-danger:hover {filter:brightness(1.08)}
+.btn-danger-text {color:var(--red)}
+.btn-danger-text:hover {background:var(--red-soft)}
 .form-error:empty {display:none}
 .sleep-hours-preview {padding:18px;margin-bottom:18px;border-radius:18px;background:var(--sand);text-align:center}
 .sleep-hours-big {font-size:40px;font-weight:700;line-height:1.1}

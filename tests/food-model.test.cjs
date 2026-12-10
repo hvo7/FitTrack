@@ -102,3 +102,17 @@ test('an unspecified serving saved as 1 serving keeps past serving logs converti
   assert.equal(F.impact(day(meal),edited).blocked,0);
   assert.equal(F.resolveDays(day(meal),[edited])['2026-09-01'].meals[0].calories,220);
 });
+
+test('deleting a food detaches its logs with the nutrition they show today', () => {
+  const meal=F.createMeal(bread,60,'g','Lunch');
+  const edited={...bread,calories:120};
+  const {days,count}=F.detachFood(day(meal),edited,50);
+  const out=days['2026-09-01'];
+  assert.equal(count,1);assert.equal(out.updatedAt,50);
+  assert.equal(out.meals[0].foodId,undefined);assert.equal(out.meals[0].standalone,true);
+  assert.equal(out.meals[0].calories,240);assert.equal(out.meals[0].updatedAt,50);
+  // Nothing re-links it, and totals no longer depend on the library.
+  assert.equal(F.linkLegacyDays(days,[edited]),days);
+  assert.equal(F.resolveDays(days,[])['2026-09-01'].meals[0].calories,240);
+  assert.deepEqual(F.tombstone(bread,7),{id:'bread',deleted:true,updatedAt:7});
+});

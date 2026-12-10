@@ -87,3 +87,10 @@ test('a failed cloud push retains data for retry',async()=>{
   assert.equal(h.pending().ft_library[0].calories,200);
   assert.ok(timers.length>=2);
 });
+
+test('a permanently deleted food stays deleted against stale copies',()=>{
+  const food={id:'banana',name:'Banana',archived:true,updatedAt:10};
+  const gone={id:'banana',deleted:true,updatedAt:20};
+  assert.equal(merge('ft_library',[gone],[food],false)[0].deleted,true);
+  assert.equal(merge('ft_library',[food],[gone],true)[0].deleted,true);
+});
