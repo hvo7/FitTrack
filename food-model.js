@@ -144,5 +144,25 @@
     }
     return [...latest.values()].sort((a,b) => b.stamp.localeCompare(a.stamp));
   }
-  return {nutrients, units, mass, volume, id, nameKey, positive, ratioBetween, parseAmount, basis, ratio, availableUnits, convert, scale, validate, mealAmount, createMeal, linkLegacyDays, resolveDays, impact, recentFoods};
+  // Before a food is deleted for good, its logs become one-time records that
+  // keep the nutrition they show today, so past totals never change.
+  function detachFood(days, food, now = Date.now()) {
+    let next = days, count = 0;
+    for (const [date, day] of Object.entries(days || {})) {
+      let changed = false;
+      const meals = (day.meals || []).map(meal => {
+        if (meal.foodId == null || String(meal.foodId) !== String(food.id)) return meal;
+        changed = true; count++;
+        const amount = mealAmount(meal), multiple = amount ? ratio(food, amount.qty, amount.unit) : null;
+        const {foodId, nutritionIssue, ...rest} = meal;
+        return {...rest, ...(multiple == null ? {} : {...scale(food, multiple), name:food.name}), standalone:true, updatedAt:now};
+      });
+      if (changed) { if (next === days) next = {...days}; next[date] = {...day, meals, updatedAt:now}; }
+    }
+    return {days:next, count};
+  }
+  // A permanently deleted food stays in the library only as a tombstone so a
+  // stale device or the cloud copy cannot bring it back during sync.
+  const tombstone = (food, now = Date.now()) => ({id:food.id, deleted:true, updatedAt:now});
+  return {nutrients, units, mass, volume, id, nameKey, positive, ratioBetween, parseAmount, basis, ratio, availableUnits, convert, scale, validate, mealAmount, createMeal, linkLegacyDays, resolveDays, impact, recentFoods, detachFood, tombstone};
 });
