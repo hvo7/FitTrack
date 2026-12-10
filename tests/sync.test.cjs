@@ -94,3 +94,145 @@ test('a permanently deleted food stays deleted against stale copies',()=>{
   assert.equal(merge('ft_library',[gone],[food],false)[0].deleted,true);
   assert.equal(merge('ft_library',[food],[gone],true)[0].deleted,true);
 });
+
+// ── Supabase egress regressions ─────────────────────────────────────────────
+// Postgres jsonb returns object keys shorter-first, then bytewise. The fake
+// server stores every upsert that way, like the real one, and echoes it back
+// through realtime, so a client that compares key order sees "changes" forever.
+function jsonbOrder(v){
+  if(Array.isArray(v))return v.map(jsonbOrder);
+  if(v&&typeof v==='object'){const out={};Object.keys(v).sort((a,b)=>a.length-b.length||(a<b?-1:a>b?1:0)).forEach(k=>out[k]=jsonbOrder(v[k]));return out;}
+  return v;
+}
+const clone=v=>JSON.parse(JSON.stringify(v));
+function fakeServer(){
+  const server={rows:new Map(),subs:[],log:{upserts:[],selects:[],inKeys:[]}};
+  server.client=()=>({
+    from:()=>({
+      select(cols){let keys=null;const q={eq:()=>q,in:(_c,k)=>{keys=k;server.log.inKeys.push(k);return q;},
+        then(ok,bad){server.log.selects.push(cols);const data=[...server.rows.values()].filter(r=>!keys||keys.includes(r.key))
+          .map(r=>cols.includes('value')?{key:r.key,value:clone(r.value),updated_at:r.updated_at}:{key:r.key,updated_at:r.updated_at});
+          return Promise.resolve({data,error:null}).then(ok,bad);}};return q;},
+      upsert(row){server.log.upserts.push(row.key);const stored={key:row.key,env:row.env,value:jsonbOrder(clone(row.value)),updated_at:row.updated_at};
+        server.rows.set(row.key,stored);Promise.resolve().then(()=>server.subs.forEach(fn=>fn({new:clone(stored)})));return Promise.resolve({error:null});},
+    }),
+    channel:()=>{const ch={on:(_e,_f,fn)=>{server.subs.push(fn);return ch;},subscribe:cb=>{if(cb)cb('SUBSCRIBED');return ch;}};return ch;},
+    removeChannel:()=>{},
+  });
+  return server;
+}
+function clockedHarness(clock){
+  const storage=new Map(),timers=[];let seq=0;
+  class FakeDate extends Date{constructor(...a){if(a.length)super(...a);else super(clock.t);}static now(){return clock.t;}}
+  const sandbox=vm.createContext({Date:FakeDate,JSON,URLSearchParams,Promise,console:{warn:()=>{}},location:{search:'',pathname:'/'},window:{},
+    localStorage:{getItem:k=>storage.has(k)?storage.get(k):null,setItem:(k,v)=>storage.set(k,String(v))},
+    setTimeout:(fn,ms)=>{const id=++seq;timers.push({id,fn,at:clock.t+(ms||0)});return id;},
+    clearTimeout:id=>{const i=timers.findIndex(t=>t.id===id);if(i>=0)timers.splice(i,1);}});
+  const prefix=source.slice(source.indexOf("  'use strict';"),source.indexOf('  // ── PUBLIC API'));
+  vm.runInContext(prefix+`;var api={state:()=>({})};
+    globalThis.harness={
+      connect:(c)=>{client=c;session={user:{id:'test-user'}};},
+      write:(key,value,ts)=>{localSave(key,value);localStamp(key,ts||Date.now());},
+      read:localLoad,pullAll,setup:setupRealtime,queue:queuePush,
+      refresh:typeof refresh==='function'?refresh:null,
+      status:()=>status,
+    };`,sandbox);
+  return {h:sandbox.harness,timers};
+}
+const settle=()=>new Promise(r=>setImmediate(r));
+async function advance(clock,harnesses,ms){
+  const end=clock.t+ms;
+  for(let guard=0;guard<10000;guard++){
+    await settle();
+    let next=null,owner=null;
+    for(const x of harnesses)for(const t of x.timers)if(t.at<=end&&(!next||t.at<next.at)){next=t;owner=x;}
+    if(!next)break;
+    owner.timers.splice(owner.timers.indexOf(next),1);
+    clock.t=Math.max(clock.t,next.at);next.fn();
+  }
+  clock.t=end;await settle();
+}
+function diary(days){
+  const out={};const base=Date.parse('2026-11-01T00:00:00Z');
+  for(let i=0;i<days;i++){const date=new Date(base+i*864e5).toISOString().slice(0,10);
+    // Key order exactly as mergeDay() emits it.
+    out[date]={date,meals:[{id:'m'+i,name:'Oats',calories:300+i,protein:10,updatedAt:base+i}],workouts:[],waterOz:64,weight:180,removed:{},updatedAt:base+i};}
+  return out;
+}
+
+test('pull + realtime echo never loops on jsonb key order',async()=>{
+  const clock={t:Date.parse('2026-12-10T12:00:00Z')};
+  const server=fakeServer();const days=diary(30);
+  server.rows.set('ft_days',{key:'ft_days',env:'live',value:jsonbOrder(clone(days)),updated_at:new Date(clock.t-1000).toISOString()});
+  const a=clockedHarness(clock);a.h.connect(server.client());a.h.write('ft_days',days,clock.t-5000);
+  await a.h.pullAll();a.h.setup();
+  await advance(clock,[a],120000);
+  assert.ok(server.log.upserts.length<=1,'upserts: '+server.log.upserts.length);
+  const after=server.log.upserts.length;
+  // Each later full pull (sign-in, reconnect) must find nothing to re-upload.
+  for(let i=0;i<5;i++){await a.h.pullAll();await advance(clock,[a],30000);}
+  assert.equal(server.log.upserts.length,after);
+});
+
+test('a real edit is pushed once and its echo does not bounce',async()=>{
+  const clock={t:Date.parse('2026-12-10T12:00:00Z')};
+  const server=fakeServer();const days=diary(5);
+  server.rows.set('ft_days',{key:'ft_days',env:'live',value:jsonbOrder(clone(days)),updated_at:new Date(clock.t-1000).toISOString()});
+  const a=clockedHarness(clock);a.h.connect(server.client());a.h.write('ft_days',days,clock.t-5000);
+  await a.h.pullAll();a.h.setup();await advance(clock,[a],5000);
+  const edited=clone(days);edited['2026-11-03'].waterOz=80;edited['2026-11-03'].updatedAt=clock.t;
+  a.h.write('ft_days',edited);a.h.queue('ft_days',edited);
+  await advance(clock,[a],60000);
+  assert.equal(server.log.upserts.length,1);
+  assert.equal(server.rows.get('ft_days').value['2026-11-03'].waterOz,80);
+});
+
+test('steady-state refresh asks only for timestamps, then fetches just the changed key',async()=>{
+  const clock={t:Date.parse('2026-12-10T12:00:00Z')};
+  const server=fakeServer();const ts=new Date(clock.t-1000).toISOString();
+  server.rows.set('ft_days',{key:'ft_days',env:'live',value:jsonbOrder(diary(3)),updated_at:ts});
+  server.rows.set('ft_profile',{key:'ft_profile',env:'live',value:{name:'A'},updated_at:ts});
+  const a=clockedHarness(clock);a.h.connect(server.client());
+  await a.h.pullAll();await advance(clock,[a],2000);
+  server.log.selects.length=0;
+  a.h.refresh(true);await advance(clock,[a],2000);
+  assert.deepEqual(server.log.selects,['key,updated_at']);
+  assert.equal(server.log.upserts.length,0);
+  server.rows.set('ft_profile',{key:'ft_profile',env:'live',value:{name:'B'},updated_at:new Date(clock.t).toISOString()});
+  a.h.refresh(true);await advance(clock,[a],2000);
+  assert.deepEqual(server.log.selects,['key,updated_at','key,updated_at','key,value,updated_at']);
+  assert.deepEqual([...server.log.inKeys.at(-1)],['ft_profile']);
+  assert.equal(a.h.read('ft_profile').name,'B');
+});
+
+test('circuit breaker pauses a key that keeps changing, then resumes',async()=>{
+  const clock={t:Date.parse('2026-12-10T12:00:00Z')};
+  const server=fakeServer();
+  const a=clockedHarness(clock);a.h.connect(server.client());
+  await a.h.pullAll();
+  for(let i=0;i<20;i++){a.h.queue('ft_profile',{n:i});await advance(clock,[a],2000);}
+  assert.equal(server.log.upserts.length,6);
+  assert.equal(a.h.status(),'error');
+  await advance(clock,[a],5*60*1000);
+  assert.equal(server.log.upserts.length,7);
+  assert.equal(server.rows.get('ft_profile').value.n,19);
+});
+
+test('two devices converge without ping-pong',async()=>{
+  const clock={t:Date.parse('2026-12-10T12:00:00Z')};
+  const server=fakeServer();const days=diary(10);
+  server.rows.set('ft_days',{key:'ft_days',env:'live',value:jsonbOrder(clone(days)),updated_at:new Date(clock.t-1000).toISOString()});
+  const a=clockedHarness(clock),b=clockedHarness(clock);
+  a.h.connect(server.client());b.h.connect(server.client());
+  const da=clone(days);da['2026-11-02'].meals.push({id:'a1',calories:100,updatedAt:clock.t});da['2026-11-02'].updatedAt=clock.t;
+  const db=clone(days);db['2026-11-02'].meals.push({id:'b1',calories:200,updatedAt:clock.t+1});db['2026-11-02'].updatedAt=clock.t+1;
+  a.h.write('ft_days',da);b.h.write('ft_days',db);
+  await a.h.pullAll();a.h.setup();await b.h.pullAll();b.h.setup();
+  await advance(clock,[a,b],120000);
+  assert.ok(server.log.upserts.length<=4,'upserts: '+server.log.upserts.length);
+  const ids=v=>v['2026-11-02'].meals.map(m=>m.id).sort();
+  assert.deepEqual(ids(a.h.read('ft_days')),['a1','b1','m1']);
+  assert.deepEqual(ids(b.h.read('ft_days')),['a1','b1','m1']);
+  const n=server.log.upserts.length;await advance(clock,[a,b],120000);
+  assert.equal(server.log.upserts.length,n);
+});
