@@ -40,6 +40,8 @@ exception
 end
 $$;
 
--- Realtime respects RLS, but only once the table is told to send old records
--- for the filter to match on deletes.
-alter table public.fittrack_state replica identity full;
+-- Default replica identity: realtime UPDATEs carry only the new row. `full`
+-- also sent the entire previous value with every change, doubling realtime
+-- egress for the large ft_days blob, and nothing used it: the app never
+-- deletes rows and its realtime handler reads only payload.new.
+alter table public.fittrack_state replica identity default;

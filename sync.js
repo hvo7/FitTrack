@@ -57,13 +57,34 @@
     var older = localNewer ? remote : local, newer = localNewer ? local : remote;
     (older || []).concat(newer || []).forEach(function (item) {
       if (!item) return;
-      var id = String(item.id != null ? item.id : JSON.stringify(item));
+      var id = String(item.id != null ? item.id : canon(item));
       if (!(id in map)) order.push(id);
       // Per-food revisions survive unrelated edits elsewhere in the library.
       // Archive is a revision too, so stale devices cannot resurrect a food.
       if (!map[id] || (Number(item.updatedAt) || 0) >= (Number(map[id].updatedAt) || 0)) map[id] = item;
     });
     return order.map(function (id) { return map[id]; });
+  }
+
+  /* Order-insensitive serialization, for every "did this change?" check.
+   *
+   * Postgres jsonb hands objects back with its own key order (shorter keys
+   * first), not the order the app wrote them in. Comparing plain
+   * JSON.stringify output therefore saw every server copy as different from
+   * the local one, so each pull re-uploaded ft_days and each realtime echo of
+   * that upload triggered another: a full-blob write loop, about once a second
+   * per open window, that burned through the Supabase egress quota. Sorting
+   * keys makes identical data compare equal however it was ordered. Arrays keep
+   * their order because their order is meaningful. */
+  function canon(v) {
+    return JSON.stringify(v === undefined ? null : v, function (_k, val) {
+      if (val && typeof val === 'object' && !Array.isArray(val)) {
+        var out = {};
+        Object.keys(val).sort().forEach(function (k) { out[k] = val[k]; });
+        return out;
+      }
+      return val;
+    });
   }
 
   /* Tombstones. Merging lists by id means a deleted item would come back from
@@ -153,7 +174,8 @@
   var ready = false;
   var configured = false;
   var hydrated = false;                 // has the initial pull reconciled with the server yet?
-  var lastSeen = Object.create(null);   // key -> JSON of the value we believe the server holds
+  var lastSeen = Object.create(null);   // key -> canon() of the value we believe the server holds
+  var lastServerTs = Object.create(null); // key -> server updated_at (ms) we last read or wrote
   var pending = Object.create(null);    // key -> value awaiting a debounced push
   var timers = Object.create(null);
   var status = 'offline';               // offline | signed-out | syncing | synced | error
@@ -249,15 +271,22 @@
   // ── PULL ───────────────────────────────────────────────────────────────────
   // Reconciles the server against local on sign-in, then hands merged values to
   // the app and writes anything local-only back up.
-  function pullAll() {
+  //
+  // With `onlyKeys`, fetches just those rows: checkForChanges uses this so a
+  // change to one small key never re-downloads the whole diary.
+  function pullAll(onlyKeys) {
     if (!client || !session) return Promise.resolve();
+    var keys = onlyKeys && onlyKeys.length ? onlyKeys : KEYS;
     setStatus('syncing');
 
-    return client
+    var query = client
       .from('fittrack_state')
       .select('key,value,updated_at')
       .eq('user_id', session.user.id)
-      .eq('env', ENV)
+      .eq('env', ENV);
+    if (keys !== KEYS) query = query.in('key', keys);
+
+    return query
       .then(function (res) {
         if (res.error) { pullFailed(res.error.message); return; }
 
@@ -266,8 +295,9 @@
 
         var toPush = [];
 
-        KEYS.forEach(function (key) {
+        keys.forEach(function (key) {
           var row = remoteByKey[key];
+          if (row) lastServerTs[key] = new Date(row.updated_at).getTime();
           // Anything the app queued while we were still hydrating is newer than
           // what localLoad would return, so prefer it.
           var local = (key in pending) ? pending[key] : localLoad(key, null);
@@ -278,15 +308,16 @@
           var merged = merge(key, local, remote, localNewer);
           if (merged == null) return;
 
-          var mergedJson = JSON.stringify(merged);
+          var mergedJson = canon(merged);
+          var remoteJson = canon(remote);
           localSave(key, merged);
-          lastSeen[key] = JSON.stringify(remote);
+          lastSeen[key] = remoteJson;
           delete pending[key];
 
           emitRemote(key, merged);
 
           // Local contributed something the server does not have yet.
-          if (mergedJson !== JSON.stringify(remote)) toPush.push([key, merged]);
+          if (mergedJson !== remoteJson) toPush.push([key, merged]);
         });
 
         // Only now is it safe to write: every key has been reconciled against
@@ -319,9 +350,11 @@
   // ── PUSH ───────────────────────────────────────────────────────────────────
   function queuePush(key, value, immediate) {
     if (!client || !session) return;
-    if (JSON.stringify(value) === lastSeen[key]) return; // nothing actually changed
+    if (canon(value) === lastSeen[key]) return; // nothing actually changed
 
     pending[key] = value;
+    // While the breaker is open, a resume timer is already scheduled; keep it.
+    if (pausedUntil[key] && Date.now() < pausedUntil[key]) return;
     if (timers[key]) clearTimeout(timers[key]);
 
     // Until the first pull has reconciled local against the server, a push
@@ -333,13 +366,52 @@
     timers[key] = setTimeout(function () { flush(key); }, PUSH_DEBOUNCE_MS);
   }
 
+  /* Circuit breaker. A merge that never settles (the jsonb key-order bug was
+   * one) turns into a silent write loop that eats the hosting quota. More than
+   * BREAKER_MAX pushes of one key inside BREAKER_WINDOW_MS pauses pushing that
+   * key for BREAKER_PAUSE_MS. Edits keep landing locally meanwhile, and the
+   * latest one is pushed when the pause ends. */
+  var BREAKER_MAX = 6;
+  var BREAKER_WINDOW_MS = 60 * 1000;
+  var BREAKER_PAUSE_MS = 5 * 60 * 1000;
+  var pushLog = Object.create(null);    // key -> timestamps of recent pushes
+  var pausedUntil = Object.create(null);
+  var breakerWarned = false;
+  var pushBackoff = Object.create(null); // key -> ms before retrying a failed push
+
+  function breakerTripped(key) {
+    var now = Date.now();
+    if (pausedUntil[key] && now < pausedUntil[key]) return true;
+    var log = (pushLog[key] || []).filter(function (t) { return now - t < BREAKER_WINDOW_MS; });
+    pushLog[key] = log;
+    if (log.length < BREAKER_MAX) { log.push(now); return false; }
+
+    pausedUntil[key] = now + BREAKER_PAUSE_MS;
+    setStatus('error', 'Sync paused: too many writes');
+    if (!breakerWarned && typeof console !== 'undefined') {
+      breakerWarned = true;
+      console.warn('FitTrack sync: ' + key + ' was pushed ' + log.length +
+        ' times in a minute; pausing its uploads for 5 minutes.');
+    }
+    if (timers[key]) clearTimeout(timers[key]);
+    timers[key] = setTimeout(function () {
+      timers[key] = null;
+      delete pausedUntil[key];
+      pushLog[key] = [];
+      flush(key);
+    }, BREAKER_PAUSE_MS);
+    return true;
+  }
+
   function flush(key) {
     if (!client || !session || !(key in pending)) return;
+    if (breakerTripped(key)) return; // value stays pending for the resume
     var value = pending[key];
     delete pending[key];
     timers[key] = null;
 
-    var json = JSON.stringify(value);
+    var json = canon(value);
+    var sentAt = new Date();
     setStatus('syncing');
 
     client
@@ -349,11 +421,13 @@
         env: ENV,
         key: key,
         value: value,
-        updated_at: new Date().toISOString(),
+        updated_at: sentAt.toISOString(),
       }, { onConflict: 'user_id,env,key' })
       .then(function (res) {
         if (res.error) { retryPush(res.error.message); return; }
         lastSeen[key] = json;
+        lastServerTs[key] = sentAt.getTime();
+        delete pushBackoff[key];
         if (!Object.keys(pending).length) setStatus('synced');
       })
       .catch(function (e) { retryPush(String(e && e.message || e)); });
@@ -363,7 +437,10 @@
       if (!(key in pending)) pending[key] = value;
       setStatus('error', message);
       if (timers[key]) clearTimeout(timers[key]);
-      timers[key] = setTimeout(function () { pullAll(); }, 5000);
+      // Back off, so a server that keeps refusing the write is not hit with a
+      // full re-download every few seconds.
+      var wait = pushBackoff[key] = Math.min((pushBackoff[key] || 2500) * 2, BREAKER_PAUSE_MS);
+      timers[key] = setTimeout(function () { pullAll(); }, wait);
     }
   }
 
@@ -385,23 +462,34 @@
         var row = payload.new;
         if (!row || row.env !== ENV || KEYS.indexOf(row.key) === -1) return;
 
-        var json = JSON.stringify(row.value);
+        var rowTs = new Date(row.updated_at).getTime();
+        if (rowTs > (lastServerTs[row.key] || 0)) lastServerTs[row.key] = rowTs;
+        var json = canon(row.value);
         if (json === lastSeen[row.key]) return; // our own write echoing back
 
         // Realtime must reconcile too: replacing the local blob here discards
         // pending offline edits even though the regular pull correctly merges.
-        var remoteTs = new Date(row.updated_at).getTime();
+        var remoteTs = rowTs;
         var local = (row.key in pending) ? pending[row.key] : localLoad(row.key, null);
         var merged = merge(row.key, local, row.value, localStampOf(row.key) > remoteTs);
         lastSeen[row.key] = json;
         localSave(row.key, merged);
         localStamp(row.key, Math.max(localStampOf(row.key), remoteTs));
         emitRemote(row.key, merged);
-        if (JSON.stringify(merged) !== json) queuePush(row.key, merged);
+        if (canon(merged) !== json) queuePush(row.key, merged);
         else { delete pending[row.key]; if(timers[row.key]) clearTimeout(timers[row.key]); }
         if (!Object.keys(pending).length) setStatus('synced');
       })
       .subscribe(function (state) {
+        if (state === 'SUBSCRIBED') {
+          // Anything written while the socket was down never reached us, so
+          // after a reconnect (not the first connect, which follows a pull)
+          // look at the cheap timestamps once.
+          if (realtimeEverUp) checkForChanges();
+          realtimeUp = realtimeEverUp = true;
+        } else {
+          realtimeUp = false;
+        }
         // A socket that drops stays dropped unless we ask again. Reconnecting
         // matters more than usual here because the poll below is deliberately
         // slow, so realtime is what makes another device feel instant.
@@ -412,6 +500,8 @@
       });
   }
   var realtimeRetry = null;
+  var realtimeUp = false;
+  var realtimeEverUp = false;
 
   // ── STAYING FRESH ──────────────────────────────────────────────────────────
   /* Realtime is the fast path, not the only path.
@@ -423,18 +513,47 @@
    * is missing from the realtime publication, or a laptop wakes to a dead
    * socket. So pull again whenever this window is about to be looked at, and on
    * a slow timer underneath that as a floor. */
-  /* Tight enough that a second device feels close to live even with realtime
-   * unavailable, and cheap either way — it is five small rows, only while the
-   * window is actually on screen. */
-  var POLL_MS = 25000;
+  /* Polling used to re-download all five rows every 25 seconds, which for an
+   * ever-growing ft_days blob was megabytes an hour per open window. Now a
+   * poll asks only for each row's updated_at (a few hundred bytes) and fetches
+   * the value of just the rows that actually changed. With realtime connected
+   * the timer is only a safety net; without it, it is the sync path. */
+  var POLL_REALTIME_MS = 5 * 60 * 1000;
+  var POLL_FALLBACK_MS = 30 * 1000;
   var lastPull = 0;
+  var checking = null;
+
+  function checkForChanges() {
+    if (!client || !session) return Promise.resolve();
+    if (!hydrated) return pullAll();
+    if (checking) return checking;
+
+    checking = client
+      .from('fittrack_state')
+      .select('key,updated_at')
+      .eq('user_id', session.user.id)
+      .eq('env', ENV)
+      .then(function (res) {
+        // A failed check changes nothing; the next focus or tick tries again.
+        if (!res || res.error) return;
+        var changed = [];
+        (res.data || []).forEach(function (r) {
+          if (KEYS.indexOf(r.key) === -1) return;
+          if (new Date(r.updated_at).getTime() !== lastServerTs[r.key]) changed.push(r.key);
+        });
+        if (changed.length) return pullAll(changed);
+      })
+      .catch(function () {})
+      .then(function () { checking = null; });
+    return checking;
+  }
 
   function refresh(force) {
     if (!client || !session) return;
     var now = Date.now();
     if (!force && now - lastPull < 5000) return; // focus events arrive in bursts
     lastPull = now;
-    pullAll();
+    checkForChanges();
   }
 
   function teardownRealtime() {
@@ -472,7 +591,7 @@
 
     /* The app's single write path: cache locally, stamp it, queue a push. */
     save: function (key, value) {
-      if (JSON.stringify(localLoad(key, null)) === JSON.stringify(value)) return;
+      if (canon(localLoad(key, null)) === canon(value)) return;
       localSave(key, value);
       localStamp(key, Date.now());
       queuePush(key, value);
@@ -579,9 +698,16 @@
   window.addEventListener('focus', function () { refresh(); });
 
   // Coming back online is the other moment we are likely to be stale.
-  window.addEventListener('online', function () { refresh(true); setupRealtime(); });
+  window.addEventListener('online', function () {
+    if (!client || !session) return;
+    lastPull = Date.now();
+    pullAll();
+    setupRealtime();
+  });
 
   setInterval(function () {
-    if (document.visibilityState !== 'hidden') refresh();
-  }, POLL_MS);
+    if (document.visibilityState === 'hidden') return;
+    var floor = realtimeUp ? POLL_REALTIME_MS : POLL_FALLBACK_MS;
+    if (Date.now() - lastPull >= floor - 1000) refresh(true);
+  }, POLL_FALLBACK_MS);
 })();
