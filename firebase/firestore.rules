@@ -1,0 +1,38 @@
+rules_version = '2';
+
+// FitTrack security rules. These, not the public web config in config.js, are
+// what keep one person's data private.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Everything a person syncs lives under their own user id.
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Apple Health. A Shortcut cannot sign in, so knowing the long random token
+    // is what lets it add to that token's inbox. It can add and nothing else:
+    // it cannot read, change or delete anything, not even what it sent.
+    match /ingest/{token} {
+      function mine() {
+        return request.auth != null && resource.data.uid == request.auth.uid;
+      }
+      allow get, delete: if mine();
+      allow create: if request.auth != null
+        && token.matches('^ftk_(live|dev)_[A-Za-z0-9_-]{43}$')
+        && request.resource.data.keys().hasOnly(['uid', 'env'])
+        && request.resource.data.uid == request.auth.uid;
+
+      match /inbox/{item} {
+        function owner() {
+          return get(/databases/$(database)/documents/ingest/$(token)).data.uid;
+        }
+        allow read, delete: if request.auth != null && owner() == request.auth.uid;
+        allow create: if exists(/databases/$(database)/documents/ingest/$(token))
+          && request.resource.data.keys().hasOnly(['payload'])
+          && request.resource.data.payload is string
+          && request.resource.data.payload.size() <= 16384;
+      }
+    }
+  }
+}

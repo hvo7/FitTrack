@@ -12,7 +12,7 @@
 const BUILD = '__BUILD_ID__';
 const CACHE_PREFIX = 'ft-app-' + encodeURIComponent(self.registration.scope) + '-';
 const CACHE = CACHE_PREFIX + BUILD;
-const APP_ASSETS = ['config.js','sync.js','food-model.js','health-model.js','theme.css'];
+const APP_ASSETS = ['config.js','cloud.js','sync.js','food-model.js','health-model.js','theme.css'];
 
 const PRECACHE = [
   './',
@@ -20,7 +20,7 @@ const PRECACHE = [
   ...APP_ASSETS.map(name => './' + name + '?build=' + BUILD),
   './lib/react.min.js',
   './lib/react-dom.min.js',
-  './lib/supabase.min.js',
+  './lib/firebase.min.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -51,7 +51,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
 
-  // Never cache Supabase traffic — auth and sync must always hit the network,
+  // Never cache Firebase traffic — auth and sync must always hit the network,
   // and a cached 401 would be a nightmare to debug.
   if (url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope)) return;
 

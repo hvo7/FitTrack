@@ -25,8 +25,11 @@ const VENDOR = [
   ['node_modules/react/umd/react.production.min.js', 'lib/react.min.js'],
   ['node_modules/react-dom/umd/react-dom.production.min.js', 'lib/react-dom.min.js'],
   ['node_modules/@babel/standalone/babel.min.js', 'lib/babel.min.js'],
-  ['node_modules/@supabase/supabase-js/dist/umd/supabase.js', 'lib/supabase.min.js'],
 ];
+
+// Firebase ships only as modules, so the parts cloud.js needs are bundled into
+// one classic script. es2020 because the SDK uses BigInt literals.
+const FIREBASE = ['firebase/sdk-entry.js', 'lib/firebase.min.js'];
 
 function copy(from, to) {
   fs.mkdirSync(path.dirname(to), { recursive: true });
@@ -44,6 +47,11 @@ function vendor() {
     copy(src, path.join(ROOT, to));
     console.log(`vendored ${to}`);
   }
+  esbuild.buildSync({
+    entryPoints: [path.join(ROOT, FIREBASE[0])], outfile: path.join(ROOT, FIREBASE[1]),
+    bundle: true, minify: true, format: 'iife', globalName: 'FTFirebase', target: 'es2020', legalComments: 'none',
+  });
+  console.log(`vendored ${FIREBASE[1]}`);
 }
 
 const PWA_HEAD = `
@@ -126,13 +134,13 @@ function build(isDev) {
     require('./package.json').version,
     isDev ? 'dev' : 'live',
     require('crypto').createHash('sha256').update(
-      ['index.html','food-model.js','health-model.js','theme.css','sync.js','config.js','public/sw.js','public/manifest.webmanifest'].map(f => fs.readFileSync(path.join(ROOT,f))).join('\n')
+      ['index.html','food-model.js','health-model.js','theme.css','cloud.js','sync.js','config.js','public/sw.js','public/manifest.webmanifest'].map(f => fs.readFileSync(path.join(ROOT,f))).join('\n')
     ).digest('hex').slice(0,12),
   ].join('-');
 
   // An old phone service worker may still control the first navigation after
   // deployment. Versioned app assets prevent it mixing new HTML with old logic.
-  if (!desktop) html = html.replace(/((?:src|href)="\.\/(?:config\.js|sync\.js|food-model\.js|health-model\.js|theme\.css))"/g, '$1?build=' + buildId + '"');
+  if (!desktop) html = html.replace(/((?:src|href)="\.\/(?:config\.js|cloud\.js|sync\.js|food-model\.js|health-model\.js|theme\.css))"/g, '$1?build=' + buildId + '"');
 
   html = html.replace('</head>',
     '<script>window.FT_BUILD=' + JSON.stringify(buildId) + ';</script>\n' + PWA_HEAD + '\n</head>');
@@ -141,11 +149,11 @@ function build(isDev) {
   fs.writeFileSync(path.join(OUT, 'index.html'), html);
 
   // ── Static assets ────────────────────────────────────────────────────────
-  for (const [, to] of VENDOR) {
+  for (const [, to] of [...VENDOR, FIREBASE]) {
     if (to.endsWith('babel.min.js')) continue; // precompiled; not shipped
     copy(path.join(ROOT, to), path.join(OUT, to));
   }
-  for (const f of ['config.js', 'sync.js', 'food-model.js','health-model.js', 'theme.css']) copy(path.join(ROOT, f), path.join(OUT, f));
+  for (const f of ['config.js', 'cloud.js', 'sync.js', 'food-model.js','health-model.js', 'theme.css']) copy(path.join(ROOT, f), path.join(OUT, f));
   fs.cpSync(path.join(ROOT, 'public'), OUT, { recursive: true });
 
   // ── Cache busting ────────────────────────────────────────────────────────

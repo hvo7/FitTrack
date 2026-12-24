@@ -1,21 +1,24 @@
 /* FitTrack — cloud configuration.
  *
- * These two values are SAFE TO COMMIT to a public repo. The anon key is a
- * public client key by design; it grants nothing on its own. All access is
- * gated by Supabase Row Level Security (see supabase/schema.sql), which
- * restricts every row to the signed-in user who owns it.
+ * The FIREBASE values are SAFE TO COMMIT to a public repo. A Firebase web
+ * config only says which project to talk to; it grants nothing on its own. All
+ * access is gated by the security rules in firebase/firestore.rules, which
+ * restrict every document to the signed-in user who owns it.
  *
- * Never put the `service_role` key here — that one bypasses RLS.
+ * Never put a service account key here — that bypasses the rules.
  *
- * Fill these in after creating your Supabase project:
- *   Supabase dashboard -> Project Settings -> Data API
+ * Copy them from: Firebase console -> Project settings -> Your apps.
  *
  * Leave them blank and FitTrack still works — it just runs local-only,
- * exactly as it did before, with no sign-in and no sync.
+ * with no sign-in and no sync.
  */
 window.FT_CONFIG = {
-  SUPABASE_URL: 'https://ijhuqfszjjfbxfhvjisy.supabase.co',
-  SUPABASE_ANON_KEY: 'sb_publishable_GgFjGqVb2-CZWpFlsU9fjw_kascBL9I',
+  FIREBASE: {
+    apiKey: 'AIzaSyAAR6JlO7sHwcsS1x2TA2jp66mi_sCJWDo',
+    authDomain: 'fittrack-2a9ce.firebaseapp.com',
+    projectId: 'fittrack-2a9ce',
+    appId: '1:631424251847:web:04ccffa95c18b8eae1cbe2',
+  },
 
   /* Where the app is deployed, with no trailing slash — e.g.
    * 'https://hvo7.github.io/FitTrack'.
