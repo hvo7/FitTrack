@@ -6,8 +6,9 @@
   <title>FitTrack</title>
   <script src="./lib/react.min.js"></script>
   <script src="./lib/react-dom.min.js"></script>
-  <script src="./lib/supabase.min.js"></script>
+  <script src="./lib/firebase.min.js"></script>
   <script src="./config.js"></script>
+  <script src="./cloud.js"></script>
   <script src="./sync.js"></script>
   <script src="./food-model.js"></script>
   <script src="./health-model.js"></script>
@@ -724,7 +725,7 @@
           {!s.configured && (
             <div className="field-lbl" style={{fontSize:14,lineHeight:1.6}}>
               Cloud sync isn’t configured yet, so FitTrack is saving to this device only.
-              Add your Supabase URL and anon key to <code>config.js</code> to sync across
+              Add your Firebase web config to <code>config.js</code> to sync across
               your phone and desktop. Everything else works exactly as it does now.
             </div>
           )}

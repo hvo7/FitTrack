@@ -2,10 +2,11 @@
  *
  * Exposes `window.FTSync`. The app stays local-first: every write lands in
  * localStorage immediately and the UI never blocks on the network. Cloud
- * pushes are debounced, and remote changes arrive over Supabase realtime.
+ * pushes are debounced, and remote changes arrive over a realtime listener.
+ * The provider itself (Firebase) is behind cloud.js.
  *
- * Two environments — 'live' and 'dev' — share one Supabase project but write
- * to separate rows (the `env` column), so poking at dev can never corrupt
+ * Two environments — 'live' and 'dev' — share one Firebase project but write
+ * to separate documents (the `env` level), so poking at dev can never corrupt
  * live data.
  */
 (function () {
@@ -73,7 +74,7 @@
    * JSON.stringify output therefore saw every server copy as different from
    * the local one, so each pull re-uploaded ft_days and each realtime echo of
    * that upload triggered another: a full-blob write loop, about once a second
-   * per open window, that burned through the Supabase egress quota. Sorting
+   * per open window, that burned through a whole month's download quota. Sorting
    * keys makes identical data compare equal however it was ordered. Arrays keep
    * their order because their order is meaningful. */
   function canon(v) {
@@ -228,17 +229,15 @@
     seedDevFromLive();
 
     var cfg = window.FT_CONFIG || {};
-    configured = !!(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY);
+    configured = !!(cfg.FIREBASE && cfg.FIREBASE.apiKey && cfg.FIREBASE.projectId);
 
-    if (!configured || !window.supabase) {
+    if (!configured || !window.FTFirebase || !window.FTCloud) {
       ready = true;
       setStatus('offline', configured ? 'Sync library failed to load' : 'Cloud sync not configured');
       return;
     }
 
-    client = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
-      auth: { persistSession: true, autoRefreshToken: true, storageKey: 'ft_auth_' + ENV },
-    });
+    client = window.FTCloud.createClient(window.FTFirebase, cfg.FIREBASE, ENV);
 
     client.auth.getSession().then(function (res) {
       applySession(res && res.data ? res.data.session : null);
@@ -413,7 +412,10 @@
     timers[key] = null;
 
     var json = canon(value);
-    var sentAt = new Date();
+    /* First upload of a key the server has never held (a new account, or the
+     * move to a new provider): date it by when it was last edited here, not by
+     * now, or an old copy uploaded first would beat a newer one elsewhere. */
+    var sentAt = new Date(lastServerTs[key] ? Date.now() : (localStampOf(key) || Date.now()));
     setStatus('syncing');
 
     client
@@ -523,12 +525,12 @@
 
   // ── DAILY DATA CEILING ─────────────────────────────────────────────────────
   /* A last line of defence against the next runaway loop, whatever causes it.
-   * Every byte this device downloads from Supabase (pulls, timestamp checks,
+   * Every byte this device downloads from the cloud (pulls, timestamp checks,
    * realtime messages) is tallied per day. Normal use is well under 2 MB a
-   * day; past DAILY_BUDGET_BYTES this device stops reading from Supabase until
+   * day; past DAILY_BUDGET_BYTES this device stops reading from the cloud until
    * tomorrow and says so in the sync status. Edits keep saving locally and
    * still upload, so nothing is lost; other devices still sync. The free plan
-   * allows about 180 MB a day for the whole account. */
+   * allows about 330 MB a day for the whole project. */
   var DAILY_BUDGET_BYTES = 25 * 1024 * 1024;
   var USAGE_KEY = 'ft_sync_usage';
 

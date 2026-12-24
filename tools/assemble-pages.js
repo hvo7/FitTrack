@@ -4,7 +4,7 @@
  *   dist-pages/          <- live  (https://<user>.github.io/FitTrack/)
  *   dist-pages/dev/      <- dev   (https://<user>.github.io/FitTrack/dev/)
  *
- * One site, two environments, one Supabase project — kept apart by the `env`
+ * One site, two environments, one Firebase project — kept apart by the `env`
  * column rather than by separate infrastructure.
  */
 

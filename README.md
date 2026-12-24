@@ -4,7 +4,7 @@ A personal daily tracker for nutrition, workouts, sleep, and hydration. One code
 (Windows, via Electron), a **mobile app** (installed to your phone's home screen
 as a PWA), and a **web app** — all signed into one account, all kept in sync.
 
-Everything here runs on free tiers: GitHub Pages for hosting, Supabase for the
+Everything here runs on free tiers: GitHub Pages for hosting, Firebase for the
 account and database.
 
 
@@ -77,6 +77,12 @@ switch, date controls, preserved legacy records, persistence, five widths,
 and replace account configuration with an empty fixture; they never sign into
 or write to the user's account. Set PLAYWRIGHT_CHANNEL to chrome or msedge.
 
+`tests/firebase-smoke.cjs` — two browsers against the local Firebase emulators
+and the real security rules: sign-up, live updates both ways, simultaneous and
+offline edits, large diaries, and the Apple Health inbox. Run it with
+`npx firebase-tools emulators:exec --project demo-fittrack "node tests/firebase-smoke.cjs"`
+after `node build.js`. It needs Java and never touches the real project.
+
 `node tests/desktop-smoke.cjs` — the packaged Electron shell, original origin,
 live/dev assets, and isolated storage across restarts. Run after packaging.
 
@@ -88,7 +94,7 @@ live/dev assets, and isolated storage across restarts. Run after packaging.
 ```
 index.html ──┬─> Electron  ──> FitTrack.exe        (desktop)
              ├─> build.js  ──> GitHub Pages        (web + installable mobile PWA)
-             └─> sync.js   ──> Supabase (Postgres) (account + cross-device sync)
+             └─> sync.js   ──> cloud.js ──> Firebase (account + cross-device sync)
 ```
 
 The app UI lives in `index.html`, with shared nutrition logic in `food-model.js`,
@@ -105,7 +111,7 @@ Both environments deploy to the same Pages site:
 | **Live** | `/` | `main` | your real data |
 | **Dev** | `/dev/` | `dev` | a separate sandbox |
 
-They share one Supabase project but write to different rows (an `env` column),
+They share one Firebase project but write to different documents (an `env` level),
 so **nothing you do in dev can touch your live data**. The dev build is
 unmistakable: a purple banner across the top and a violet accent colour.
 
@@ -122,24 +128,23 @@ To test against realistic data, sign in on the dev build and use
 
 ## First-time setup
 
-### 1. Create the Supabase project
+### 1. Create the Firebase project
 
-1. Sign up at [supabase.com](https://supabase.com) and create a project (the
-   free tier is enough — this app stores a few hundred KB).
-2. Open **SQL Editor**, paste in [`supabase/schema.sql`](supabase/schema.sql),
-   and run it.
-3. Go to **Project Settings → Data API** and copy the **Project URL** and the
-   **anon / public** key.
-4. Paste both into [`config.js`](config.js), then commit.
+1. In the [Firebase console](https://console.firebase.google.com/), add a
+   project on the free Spark plan (no card needed).
+2. **Security → Authentication → Sign-in method**: enable **Email/Password**.
+3. **Databases & Storage → Firestore → Create database**, in production mode.
+   Then open its **Rules** tab, replace everything with
+   [`firebase/firestore.rules`](firebase/firestore.rules), and **Publish**.
+4. **Project settings → Your apps**: add a web app and copy its config values
+   into [`config.js`](config.js), then commit.
 
-> **Is it safe to commit that key to a public repo?** Yes. The anon key is a
-> public client key by design and grants nothing on its own — every row is
-> gated by Row Level Security to the signed-in user who owns it. Never commit
-> the `service_role` key, which does bypass RLS.
+> **Is it safe to commit that config to a public repo?** Yes. It only names the
+> project. The security rules are what restrict every document to the signed-in
+> user who owns it. Never commit a service account key, which bypasses them.
 
-By default Supabase emails a confirmation link on sign-up. To skip that for a
-single-user app, turn off **Authentication → Sign In / Providers → Confirm
-email**.
+Once your own account exists, you can stop anyone else from creating one:
+**Authentication → Settings → User actions**, and untick **Enable create**.
 
 ### 2. Turn on GitHub Pages
 
@@ -208,11 +213,15 @@ git checkout main && git merge dev && git push   # -> goes live
 
 The app is **local-first**. Every write hits `localStorage` immediately and the
 UI never waits on the network; cloud pushes are debounced ~1s in the background.
-Changes from another device arrive over Supabase realtime, usually within a
-second.
+Changes from another device arrive over a Firestore listener, usually within a
+second or two.
 
 Storage is five JSON blobs — `ft_profile`, `ft_days`, `ft_library`,
-`ft_weight_logs`, `ft_sleep_logs` — kept in one key/value table.
+`ft_weight_logs`, `ft_sleep_logs` — each kept as one Firestore document (split
+into parts when it outgrows the 1 MiB limit). A separate small document records
+when each blob last changed. Devices listen to that one and download a blob only
+when its stamp moves, which keeps usage far inside the free plan. A write is
+refused if another device saved first; the app then merges and tries again.
 
 **Conflicts.** Merges are structural during both initial pulls and realtime
 updates:
@@ -232,7 +241,7 @@ than pushing a stale view of the world.
 Failed pushes remain queued for reconciliation and retry. Unchanged saves do
 not rewrite local storage or update timestamps.
 
-**With no Supabase configured**, all of this is inert: FitTrack behaves exactly
+**With no Firebase project configured**, all of this is inert: FitTrack behaves exactly
 as it did before, saving to that one device.
 
 ---
@@ -244,12 +253,14 @@ index.html                    app views, forms and React state
 food-model.js                 unit conversion, food identity and nutrition resolution
 health-model.js               sleep, calorie-only and workout validation
 theme.css                     the whole look: light and dark tokens, layout, components
-config.js                     Supabase URL + anon key + deployed URL
-sync.js                       cloud sync, auth, environment handling
+config.js                     Firebase web config + deployed URL
+sync.js                       merging, retries, usage limits, environment handling
+cloud.js                      the provider: Firebase auth and storage behind a small client
 main.js                       Electron shell
 build.js                      JSX precompile + PWA bundling
 public/                       manifest, service worker, icons
-supabase/schema.sql           run once in the SQL editor
+firebase/firestore.rules      security rules, published in the Firebase console
+firebase/sdk-entry.js         which parts of the Firebase SDK go into lib/
 tools/                        icon generator, page assembler, dev server
 .github/workflows/deploy.yml  builds both environments, publishes to Pages
 ```
@@ -288,8 +299,7 @@ An unavailable record or conversion displays a review message and the stored
 snapshot instead of guessing. Archived records continue to resolve normally.
 
 All devices need the updated app to display derived historical nutrition.
-This change keeps the existing Supabase schema and local storage keys; no SQL
-migration is required. Sync merges are client-side and are not a transactional
+Local storage keys are unchanged. Sync merges are client-side and are not a transactional
 multi-user database protocol.
 
 ### Mobile updates

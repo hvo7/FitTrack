@@ -95,7 +95,7 @@ test('a permanently deleted food stays deleted against stale copies',()=>{
   assert.equal(merge('ft_library',[food],[gone],true)[0].deleted,true);
 });
 
-// ── Supabase egress regressions ─────────────────────────────────────────────
+// ── Egress regressions (from the Supabase days) ─────────────────────────────────────────────
 // Postgres jsonb returns object keys shorter-first, then bytewise. The fake
 // server stores every upsert that way, like the real one, and echoes it back
 // through realtime, so a client that compares key order sees "changes" forever.
