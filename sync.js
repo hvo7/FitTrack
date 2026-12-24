@@ -380,6 +380,9 @@
   var breakerWarned = false;
   var pushBackoff = Object.create(null); // key -> ms before retrying a failed push
 
+  var CONFLICT_RETRIES = 5;
+  var conflicts = Object.create(null);   // key -> refused writes in a row
+
   function breakerTripped(key) {
     var now = Date.now();
     if (pausedUntil[key] && now < pausedUntil[key]) return true;
@@ -428,7 +431,8 @@
         updated_at: sentAt.toISOString(),
       }, { onConflict: 'user_id,env,key' })
       .then(function (res) {
-        if (res.error) { retryPush(res.error.message); return; }
+        if (res.error) { retryPush(res.error.message, res.error.code === 'conflict'); return; }
+        delete conflicts[key];
         lastSeen[key] = json;
         lastServerTs[key] = sentAt.getTime();
         delete pushBackoff[key];
@@ -436,11 +440,21 @@
       })
       .catch(function (e) { retryPush(String(e && e.message || e)); });
 
-    function retryPush(message) {
+    function retryPush(message, conflict) {
       // Keep the latest queued edit, or restore the failed write for retry.
       if (!(key in pending)) pending[key] = value;
-      setStatus('error', message);
       if (timers[key]) clearTimeout(timers[key]);
+      // The breaker counts uploads that happened. This one did not, and a run
+      // of offline attempts must not pause syncing once the network is back.
+      if (pushLog[key]) pushLog[key].pop();
+      /* Another device saved first. Nothing is wrong and nothing was written,
+       * so merge and try again at once: no error shown and no growing wait. If
+       * it keeps losing, fall through to the backoff like any other failure. */
+      if (conflict && (conflicts[key] = (conflicts[key] || 0) + 1) <= CONFLICT_RETRIES) {
+        timers[key] = setTimeout(function () { pullAll([key]); }, 200 + Math.random() * 400);
+        return;
+      }
+      setStatus('error', message);
       // Back off, so a server that keeps refusing the write is not hit with a
       // full re-download every few seconds.
       var wait = pushBackoff[key] = Math.min((pushBackoff[key] || 2500) * 2, BREAKER_PAUSE_MS);
