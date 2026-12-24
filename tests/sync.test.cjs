@@ -265,3 +265,15 @@ test('past the daily data ceiling the device stops downloading until tomorrow',a
   clock.t+=24*3600*1000;
   await a.h.pullAll();assert.equal(server.log.selects.length,pulls+1);
 });
+
+test('a refused write merges and retries at once, without a breaker strike',async()=>{
+  const clock={t:Date.parse('2026-12-24T12:00:00Z')};
+  const server=fakeServer();const base=server.client();let refuse=0,tries=0;
+  const client={...base,from:()=>{const t=base.from();return {...t,upsert:row=>{tries++;return refuse-->0?Promise.resolve({error:{code:'conflict',message:'Merging'}}):t.upsert(row);}};}};
+  const a=clockedHarness(clock);a.h.connect(client);await a.h.pullAll();
+  for(let i=0;i<4;i++){refuse=3;a.h.write('ft_profile',{n:i});a.h.queue('ft_profile',{n:i});await advance(clock,[a],5000);assert.equal(server.rows.get('ft_profile').value.n,i);assert.equal(a.h.status(),'synced');}
+  assert.equal(tries,16);
+  // Refused forever: it must slow down, not spin.
+  refuse=1e9;tries=0;a.h.write('ft_profile',{n:99});a.h.queue('ft_profile',{n:99});await advance(clock,[a],60000);
+  assert.ok(tries<=12,'tries: '+tries);assert.equal(a.h.status(),'error');
+});

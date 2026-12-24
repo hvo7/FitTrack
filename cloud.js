@@ -179,7 +179,9 @@
         return tx.get(envRef(row.env)).then(function (snap) {
           var stamps = (snap.exists() && snap.data().stamps) || {};
           if (!replace && stamps[row.key] && stamps[row.key] !== before) {
-            throw new Error('Merging changes from another device');
+            var conflict = new Error('Merging changes from another device');
+            conflict.code = 'conflict';
+            throw conflict;
           }
           var next = {};
           next[row.key] = row.updated_at;
