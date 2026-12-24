@@ -277,3 +277,13 @@ test('a refused write merges and retries at once, without a breaker strike',asyn
   refuse=1e9;tries=0;a.h.write('ft_profile',{n:99});a.h.queue('ft_profile',{n:99});await advance(clock,[a],60000);
   assert.ok(tries<=12,'tries: '+tries);assert.equal(a.h.status(),'error');
 });
+
+test('failed uploads while offline do not pause syncing after reconnecting',async()=>{
+  const clock={t:Date.parse('2026-12-24T12:00:00Z')};
+  const server=fakeServer();const base=server.client();let offline=false;
+  const client={...base,from:()=>{const t=base.from();return {...t,upsert:row=>offline?Promise.resolve({error:{code:'unavailable',message:'offline'}}):t.upsert(row)};}};
+  const a=clockedHarness(clock);a.h.connect(client);await a.h.pullAll();offline=true;
+  for(let i=0;i<10;i++){a.h.write('ft_profile',{n:i});a.h.queue('ft_profile',{n:i});await advance(clock,[a],2000);}
+  offline=false;await a.h.pullAll();await advance(clock,[a],2000);
+  assert.equal(server.rows.get('ft_profile').value.n,9);assert.equal(a.h.status(),'synced');
+});

@@ -444,12 +444,13 @@
       // Keep the latest queued edit, or restore the failed write for retry.
       if (!(key in pending)) pending[key] = value;
       if (timers[key]) clearTimeout(timers[key]);
+      // The breaker counts uploads that happened. This one did not, and a run
+      // of offline attempts must not pause syncing once the network is back.
+      if (pushLog[key]) pushLog[key].pop();
       /* Another device saved first. Nothing is wrong and nothing was written,
-       * so merge and try again at once: no error shown, no growing wait, and
-       * no strike with the circuit breaker. If it keeps losing, fall through
-       * to the backoff like any other failure. */
+       * so merge and try again at once: no error shown and no growing wait. If
+       * it keeps losing, fall through to the backoff like any other failure. */
       if (conflict && (conflicts[key] = (conflicts[key] || 0) + 1) <= CONFLICT_RETRIES) {
-        if (pushLog[key]) pushLog[key].pop();
         timers[key] = setTimeout(function () { pullAll([key]); }, 200 + Math.random() * 400);
         return;
       }

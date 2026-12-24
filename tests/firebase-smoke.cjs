@@ -79,7 +79,7 @@ const addMeal=(d,id)=>d.page.evaluate(([id])=>{const days=FTSync.load('ft_days',
 
     await phone.context.setOffline(true);
     await addMeal(phone,'offline1');await addMeal(desktop,'meanwhile');
-    await new Promise(r=>setTimeout(r,3000));
+    await new Promise(r=>setTimeout(r,8000));
     await phone.context.setOffline(false);t=Date.now();
     for(const d of [desktop,phone])await until('offline edit merges on reconnect',async()=>/meanwhile.*offline1/.test(ids(await d.get('ft_days'))),60000);
     assert.ok(Date.now()-t<20000,'reconnect took '+(Date.now()-t)+' ms');
