@@ -89,6 +89,27 @@ const addMeal=(d,id)=>d.page.evaluate(([id])=>{const days=FTSync.load('ft_days',
     await until('still signed in after reload',async()=>await phone.status()==='synced');
     console.log('ok  sign-in survives a reload');
 
+    // Forgot password, through the dialog, with the link Firebase would email.
+    const forgetful=await device(browser,{ft_profile:{name:'Reset'}});
+    await forgetful.page.locator('.sync-pill').first().click();
+    const forgot=forgetful.page.getByRole('button',{name:'Forgot password?'});
+    await forgot.click();
+    await forgetful.page.getByText('Enter your email above first').waitFor();
+    const askFor=async email=>{await forgetful.page.locator('input[type=email]').fill(email);await forgot.click();await forgetful.page.getByText(`If ${email} has an account`).waitFor();};
+    await askFor('nobody@example.com'); // must look the same as a real one
+    await askFor('a@example.com');
+    if(process.env.SMOKE_SHOT)await forgetful.page.screenshot({path:process.env.SMOKE_SHOT});
+    const codes=(await (await fetch(`http://127.0.0.1:9099/emulator/v1/projects/${PROJECT}/oobCodes`,{headers:admin})).json()).oobCodes;
+    assert.deepEqual(codes.map(c=>[c.email,c.requestType]),[['a@example.com','PASSWORD_RESET']]);
+    assert.equal((await fetch(codes[0].oobLink+'&newPassword=brand-new-1')).status,200);
+    await forgetful.page.locator('input[type=password]').fill('brand-new-1');
+    await forgetful.page.getByRole('button',{name:'Sign in',exact:true}).last().click();
+    await until('signed in with the new password',async()=>await forgetful.status()==='synced');
+    await forgetful.context.close();
+    await phone.page.evaluate(()=>FTSync.signIn('a@example.com','brand-new-1').then(()=>{}));
+    await desktop.page.evaluate(()=>FTSync.signIn('a@example.com','brand-new-1').then(()=>{}));
+    console.log('ok  forgotten password: reset by email, then sign in');
+
     // Idle devices must not chatter.
     await until('settled',async()=>await desktop.status()==='synced'&&await phone.status()==='synced',30000);
     await new Promise(r=>setTimeout(r,3000));
@@ -122,7 +143,7 @@ const addMeal=(d,id)=>d.page.evaluate(([id])=>{const days=FTSync.load('ft_days',
     },[config,token]).catch(()=>{});
     // The app's own client is private to sync.js; sign a second one in.
     const registered=await page.evaluate(async token=>{
-      const c=window.__c;const r=await c.auth.signInWithPassword({email:'a@example.com',password:'hunter22'});if(r.error)return r.error;
+      const c=window.__c;const r=await c.auth.signInWithPassword({email:'a@example.com',password:'brand-new-1'});if(r.error)return r.error;
       window.__got=[];await c.ingest.register(token);
       c.channel().on('',{},p=>window.__got.push(p.new)).subscribe(()=>{});
       return c.ingest.status();

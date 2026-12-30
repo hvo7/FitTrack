@@ -717,6 +717,11 @@
         .finally(() => setBusy(false));
     };
 
+    const forgot = () => {
+      if (!email.trim()) { setNote(''); setErr('Enter your email above first, then choose Forgot password.'); return; }
+      run(() => FTSync.resetPassword(email).then(() => setNote(`If ${email.trim()} has an account, a link to choose a new password is on its way. Check your spam folder too. If nothing arrives in a few minutes, you may not have an account yet: choose Create account.`)));
+    };
+
     return (
       <div {...overlayProps(onClose)}>
         <div ref={dialogRef} className="modal" role="dialog" aria-modal="true" aria-label="Account and sync">
@@ -743,6 +748,9 @@
                   onChange={e => setPw(e.target.value)} placeholder="••••••••"
                   onKeyDown={e => e.key === 'Enter' && email && pw && run(() => FTSync[mode === 'signin' ? 'signIn' : 'signUp'](email, pw))}/>
               </label>
+              {mode === 'signin' && (
+                <button type="button" className="text-action" disabled={busy} onClick={forgot}>Forgot password?</button>
+              )}
               <div className="modal-actions">
                 <button className="btn btn-ghost" onClick={() => setMode(m => m === 'signin' ? 'signup' : 'signin')}>
                   {mode === 'signin' ? 'Create account' : 'Have an account'}
