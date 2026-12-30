@@ -721,6 +721,15 @@
       });
     },
 
+    /* Emails a link for choosing a new password. Resolves the same way whether
+     * or not the address has an account. */
+    resetPassword: function (email) {
+      if (!client) return Promise.reject(new Error('Cloud sync is not configured'));
+      return client.auth.resetPassword(email).then(function (res) {
+        if (res.error) throw res.error;
+      });
+    },
+
     signOut: function () {
       if (!client) return Promise.resolve();
       return client.auth.signOut();

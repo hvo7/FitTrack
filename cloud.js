@@ -284,6 +284,13 @@
         signUp: function (c) {
           return attempt(function () { return sdk.createUserWithEmailAndPassword(auth, c.email.trim(), c.password).then(signedIn); });
         },
+        resetPassword: function (email) {
+          return attempt(function () { return sdk.sendPasswordResetEmail(auth, email.trim()); }).then(function (res) {
+            // Whether an account exists is nobody else's business. Firebase
+            // normally hides it already; do the same where it does not.
+            return res.error && res.error.code === 'auth/user-not-found' ? { data: null, error: null } : res;
+          });
+        },
         signOut: function () { return attempt(function () { return sdk.signOut(auth); }); },
       },
 
